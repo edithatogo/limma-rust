@@ -42,3 +42,7 @@ production backend. LM03 scientific admission is also separate.
 - [~] Task: Phase verification and checkpoint — the bounded named synthetic contract passes at the pinned producer source; production-interface acceptance and historical provenance remain open.
 
 The separate official owner-device runner gate in [LM01](../lm01_baseline_20261122/index.md) remains required before atlas production-backend admission. Cloud harness checks do not close it.
+
+### 9 December — near-zero producer diagnostic (in progress)
+
+Receive Atlas's [exact-rational discrepancy audit](https://github.com/edithatogo/rare-venomics/pull/161#issuecomment-7520794350). [Prospective diagnostic](../../../tests-validation/NEAR_ZERO_DIAGNOSTIC.md) uses the current named exporter, exact binary64 ordinary OLS reference and the canonical independently pinned R runtime. Preserve entire feature families, historical v1 failures and rank/nonfinite dispositions. No new numerical tolerance, method or production acceptance. Actual producer run, independent R oracle, comparison and prospective precision decision remain open; keep LM01 device, LM02 production exchange and LM03 scientific gates distinct. The draft is API-staged only; require actual installed-hook replay before integration.

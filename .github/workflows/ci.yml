@@ -48,6 +48,33 @@ jobs:
         run: uv sync --locked --python 3.15.2
       - name: Run the strict local command
         run: uv run --locked python scripts/verify.py --output artifacts/verification/ci
+      - name: Run bounded named near-zero diagnostic on changed qualification source
+        id: near-zero
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet "$VERIFY_BASE" HEAD -- tests-validation/scripts/near_zero_fixture.py tests-validation/scripts/compare_near_zero.py tests-validation/scripts/run_near_zero_reference.R tests-validation/scripts/test_near_zero_diagnostic.py; then
+            exit 0
+          fi
+          out=artifacts/near-zero-diagnostic
+          mkdir -p "$out/received"
+          git rev-parse HEAD > "$out/source-revision.txt"
+          rustc -Vv > "$out/rust-version.txt"
+          python --version > "$out/python-version.txt"
+          python -m unittest discover -s tests-validation/scripts -p test_near_zero_diagnostic.py -v 2>&1 | tee "$out/diagnostic-tests.log"
+          python tests-validation/scripts/near_zero_fixture.py "$out/fixtures"
+          for case in balanced near_collinear; do
+            cargo run --locked --example export_named -- "$out/fixtures/$case" "$out/received/$case" log2_methylation_odds 2>&1 | tee "$out/$case.log"
+          done
+          python tests-validation/scripts/compare_near_zero.py "$out/fixtures" "$out/received" "$out/diagnostic.json"
+      - name: Retain near-zero diagnostic or failed attempt
+        if: always() && steps.near-zero.outcome != 'skipped'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: near-zero-diagnostic-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/near-zero-diagnostic/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Publish measured coverage
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
