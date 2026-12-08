@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-09",
+  "scope": "Observed synthetic named exporter and strict engineering qualification; not production admission",
+  "pr_head": "7fa768cda7615c694dccfb2f283fc22ed9da105b",
+  "candidate": "f6598735c34868eb4d62c15e564e07e85a4c624c",
+  "base": "1526c2722b4fa43adb7d263f9b56a3b65a01c2b1",
+  "run_id": 48092208580,
+  "artifacts": [
+    {
+      "id": 16183531089,
+      "role": "strict",
+      "bytes": 201687,
+      "sha256": "08f93788a1c71701ebec5228ff7ef23c0fe301bff6c20032809c785ee89084b0",
+      "members": 36
+    },
+    {
+      "id": 16180459904,
+      "role": "native diagnostic",
+      "bytes": 35754,
+      "sha256": "8b6bd1190956977af64623147003c7a794e056b24287a4ac2de79877fe588a40",
+      "members": 20
+    },
+    {
+      "id": 16182517340,
+      "role": "SBOM",
+      "bytes": 49842,
+      "sha256": "3993ce60d384251fcc9207a71b839150d87584df931b19f68f4e525f82494cfc",
+      "members": 1
+    }
+  ],
+  "verification": "Actual ZIPs independently downloaded; exact size, SHA256, CRC and unique member count checked. All thirteen diagnostic file pins matched and per-row ordinary coefficient discrepancies independently recomputed from original native CSV and exact rational oracle.",
+  "strict": {
+    "status": "pass",
+    "checks_passed": 29,
+    "checks_total": 29,
+    "debug_tests_passed": 121,
+    "release_tests_passed": 121,
+    "python_harness_tests_passed": 25,
+    "diagnostic_boundary_tests_passed": 2,
+    "dependency_audit": {
+      "status": "pass",
+      "dependency_count": 17,
+      "vulnerabilities": 0,
+      "ignored": []
+    },
+    "privacy": "pass",
+    "codecov_patch": "pass; no measured changed lines",
+    "fork_dependency_review": "skipped; fork API not available, strict dependency audits passed",
+    "native_hook": "not_run on this candidate"
+  },
+  "runtime": {
+    "rust": "1.95.0",
+    "python": "3.15.2",
+    "platform": "github-hosted Linux x86_64",
+    "canonical_R": "not_run"
+  },
+  "files": [
+    {
+      "path": "diagnostic.json",
+      "bytes": 124513,
+      "sha256": "e8e49c9ff891a55ffa7279cc014c94923855b55f0a56a4d7d9b12e8fd7d2384f"
+    },
+    {
+      "path": "fixtures/generation_receipt.json",
+      "bytes": 1973,
+      "sha256": "230d19fd21122b3983a1f73e03ca24542077da32f73239f2f19ac51c30026c2f"
+    },
+    {
+      "path": "received/balanced/estimates.csv",
+      "bytes": 41945,
+      "sha256": "f8c8fd7ea494244fbcf909ffb907c19d7ad4c5d47c6d2332be07dd597f762fe2"
+    },
+    {
+      "path": "received/near_collinear/estimates.csv",
+      "bytes": 44862,
+      "sha256": "6ef7595d3c8e4b3ad5cdcbe50cd559928dfc94b1fd30d175890823cc4df5bf43"
+    }
+  ],
+  "cases": [
+    {
+      "case": "balanced",
+      "features": 198,
+      "estimable": 132,
+      "non_estimable": 66,
+      "rank_disagreements": 0,
+      "exact_zero": 20,
+      "nonzero_sign_disagreements": 0,
+      "max_absolute_coefficient_error_at_zero": 4.658314012306874e-11,
+      "max_absolute_coefficient_error_all_estimable": 2.5226979693238916e-10
+    },
+    {
+      "case": "near_collinear",
+      "features": 198,
+      "estimable": 132,
+      "non_estimable": 66,
+      "rank_disagreements": 0,
+      "exact_zero": 20,
+      "nonzero_sign_disagreements": 12,
+      "max_absolute_coefficient_error_at_zero": 1.1915102032800107e-7,
+      "max_absolute_coefficient_error_all_estimable": 6.983545909760708e-7
+    }
+  ],
+  "limitations": [
+    "Exact rational reference is ordinary OLS, not an independent empirical-Bayes oracle.",
+    "Sign mismatches occur at tiny nonzero effects in the near-collinear design; no production error threshold inferred.",
+    "All exact-zero estimable coefficients returned nonzero floating-point approximations in both designs.",
+    "Actual canonical R execution and versioned precision decision outstanding.",
+    "Original failed dependency-audit receipt retained.",
+    "No patient data or scientific claims."
+  ],
+  "production_accepted": false,
+  "tolerance_changed": false,
+  "scientific_admission": false
+}

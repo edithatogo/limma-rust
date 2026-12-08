@@ -46,7 +46,58 @@ jobs:
         run: python scripts/bootstrap.py
       - name: Synchronise the locked developer environment
         run: uv sync --locked --python 3.15.2
+      - name: Replay actual staged native hook on the current PR merge tree
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          git merge-base --is-ancestor "$VERIFY_BASE" "$candidate"
+          guard="$RUNNER_TEMP/limma-privacy-source"
+          runtime="$RUNNER_TEMP/limma-privacy-guard"
+          # Use the already pinned central scanner and the repository's tracked hook.
+          mkdir -p artifacts/verification
+          test -z "$(find artifacts/verification -mindepth 1 -maxdepth 1 -print -quit)"
+          hook_log="$RUNNER_TEMP/limma-native-hook.log"
+          hook_receipt="$RUNNER_TEMP/limma-native-hook.json"
+          preserve_hook_evidence() {
+            local -a runs
+            local run
+            mapfile -t runs < <(find artifacts/verification -mindepth 1 -maxdepth 1 -type d ! -name ci)
+            mkdir -p artifacts/verification/ci
+            if [ "${#runs[@]}" -eq 1 ]; then
+              run="${runs[0]}"
+              cp -a "$run/." artifacts/verification/ci/
+            fi
+            if [ -f "$hook_log" ]; then
+              cp "$hook_log" artifacts/verification/ci/native-hook.log
+            fi
+            if [ -f "$hook_receipt" ]; then
+              cp "$hook_receipt" artifacts/verification/ci/native-hook.json
+            fi
+          }
+          trap preserve_hook_evidence EXIT
+          git clone --quiet --no-checkout https://github.com/edithatogo/repository-standards.git "$guard"
+          git -C "$guard" checkout --quiet --detach 0be4668d17ac3b6d902d4354bd01f420c7c29272
+          uv venv --python 3.15.2 "$RUNNER_TEMP/limma-privacy-bootstrap"
+          bash "$guard/privacy/install.sh" "$RUNNER_TEMP/limma-privacy-bootstrap/bin/python" "$runtime"
+          uv run --locked --python 3.15.2 python scripts/hooks.py install \
+            --privacy-root "$guard" --privacy-python "$runtime/venv/bin/python" --gitleaks "$runtime/bin/gitleaks"
+          git reset --soft "$VERIFY_BASE"
+          test "$(git write-tree)" = "$tree"
+          git -c user.name='GitHub Actions' -c user.email='github-actions[bot]@users.noreply.github.com' commit -m 'CI native-hook replay' 2>&1 | tee "$hook_log"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
+          printf '{"base":"%s","candidate":"%s","tree":"%s","replay_commit":"%s","hook_passed":true}\n' \
+            "$VERIFY_BASE" "$candidate" "$tree" "$(git rev-parse HEAD)" > "$hook_receipt"
+          git reset --hard "$candidate"
+          test "$(find artifacts/verification -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 1
+          preserve_hook_evidence
+          test -f artifacts/verification/ci/receipt.json
+          test -f artifacts/verification/ci/native-hook.json
+          trap - EXIT
       - name: Run the strict local command
+        if: github.event_name != 'pull_request'
         run: uv run --locked python scripts/verify.py --output artifacts/verification/ci
       - name: Run bounded named near-zero diagnostic on changed qualification source
         id: near-zero
