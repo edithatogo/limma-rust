@@ -32,6 +32,20 @@ def v1_matches(field, actual, reference):
     return abs(actual - reference) <= bound
 
 
+def verify_reference_inputs(fixture, reference):
+    for name in ("input_log2.csv", "design.csv", "contrasts.csv"):
+        with (fixture / name).open(newline="") as source, (reference / name).open(newline="") as replay:
+            expected, actual = csv.reader(source), csv.reader(replay)
+            header = next(expected)
+            if next(actual) != header:
+                raise ValueError("independent R input columns differ")
+            for a, b in zip(expected, actual, strict=True):
+                if len(a) != len(header) or len(b) != len(header) or a[0] != b[0]:
+                    raise ValueError("independent R input row identity differs")
+                if any(numeric(x).hex() != numeric(y).hex() for x, y in zip(a[1:], b[1:], strict=True)):
+                    raise ValueError("independent R input binary64 or missingness differs")
+
+
 def receive_case(fixture, received, reference=None):
     truth = json.loads((fixture / "exact_ordinary_oracle.json").read_text())
     ids = [row["feature"] for row in truth]
@@ -47,6 +61,7 @@ def receive_case(fixture, received, reference=None):
         raise ValueError("named family or scale differs")
     oracle = None
     if reference is not None:
+        verify_reference_inputs(fixture, reference)
         with (reference / "oracle.csv").open(newline="") as stream:
             oracle = list(csv.DictReader(stream))
         if [row["row"] for row in oracle] != ids:

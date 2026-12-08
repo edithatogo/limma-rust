@@ -23,3 +23,7 @@ python tests-validation/scripts/compare_near_zero.py /absolute/new/fixtures /abs
 ```
 
 Retain complete fixture, native and oracle files, actual logs, versions and hashes, and all original v1 failures. Investigate conditioning and representability; do not choose an absolute t floor from observed mismatches. Any future versioned precision rule requires prospective independent qualification and separate Atlas receiving. LM01 actual-device and LM03 scientific gates remain open. No patient-level material.
+
+## Bounded hosted canonical replay candidate
+
+The owned diagnostic draft adds a single bounded replay step to the existing Strict job, after the actual native exporter. It uses the official Debian 13.8 amd64 manifest pinned in the workflow, verifies the existing exact reference source archives through the existing installer, and records the actual resolved host package inventory, compiler, linkage, runtime and package versions. No application/runtime dependency is introduced. The test-only Debian environment is not assumed hermetic or equivalent to the original device. The R replay emits parsed input matrices and the comparator rejects any identity, binary64 or missingness discrepancy before comparison. Preserve the original native-only diagnostic and complete R comparison separately, including failure logs; no revised tolerance or acceptance is implied. The step is restricted to this draft's owner repository and branch. Require actual hosted receipt and fresh independent review.

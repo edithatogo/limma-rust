@@ -26,6 +26,10 @@ for (id in c("balanced","near_collinear")) {
     x <- read_mat(file.path(source,"design.csv"))
     c <- read_mat(file.path(source,"contrasts.csv"))
     stopifnot(identical(colnames(y),rownames(x)), identical(colnames(x),rownames(c)))
+    # Preserve values as R actually received them, without changing the fixture.
+    write_mat(y, file.path(target, "input_log2.csv"))
+    write_mat(x, file.path(target, "design.csv"))
+    write_mat(c, file.path(target, "contrasts.csv"))
     fit <- limma::lmFit(y,x)
     cf <- limma::contrasts.fit(fit,c)
     eb <- limma::eBayes(cf,robust=FALSE,trend=FALSE)

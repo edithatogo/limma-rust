@@ -118,6 +118,55 @@ jobs:
             cargo run --locked --example export_named -- "$out/fixtures/$case" "$out/received/$case" log2_methylation_odds 2>&1 | tee "$out/$case.log"
           done
           python tests-validation/scripts/compare_near_zero.py "$out/fixtures" "$out/received" "$out/diagnostic.json"
+      - name: Qualify the canonical R oracle in an isolated Debian 13 reference environment
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 9 && github.event.pull_request.head.repo.id == 1467383364 && github.event.pull_request.head.ref == 'qualification/lm02-near-zero-diagnostic-20261209'
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/artifacts/near-zero-diagnostic"
+          test -f "$out/diagnostic.json"
+          mkdir "$out/reference-evidence"
+          # Debian official amd64 image, 13.8 / trixie-20261123, immutable manifest.
+          image=debian@sha256:1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9
+          docker pull --platform linux/amd64 "$image" 2>&1 | tee "$out/reference-evidence/image-pull.log"
+          docker image inspect "$image" --format '{{json .RepoDigests}}' > "$out/reference-evidence/image-digests.json"
+          # Only public synthetic inputs and the reference scripts enter this container.
+          # No runtime secrets, host home, Git directory, socket or mutable source mount.
+          docker run --rm -i --pull=never --platform linux/amd64 \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/tests-validation/scripts,target=/reference-scripts,readonly" \
+            --mount "type=bind,source=$out/fixtures,target=/fixtures,readonly" \
+            --mount "type=bind,source=$out/reference-evidence,target=/evidence" \
+            "$image" bash -se <<'REFERENCE' 2>&1 | tee "$out/reference-evidence/replay.log"
+          set -euo pipefail
+          umask 022
+          export DEBIAN_FRONTEND=noninteractive TZ=UTC LC_ALL=C
+          # Use Debian's signed package metadata for test-only host headers/libraries.
+          # The numerical package archives themselves remain hash-pinned by the existing recipe.
+          apt-get -q update
+          apt-get -q -y --no-install-recommends install ca-certificates curl make \
+            gcc-14=14.2.0-19 gfortran-14=14.2.0-19 \
+            r-base-core=4.5.0-3 r-base-dev=4.5.0-3 libblas3 liblapack3
+          dpkg-query -W > /evidence/debian-package-versions.tsv
+          gcc-14 --version > /evidence/compiler.txt
+          cat /etc/os-release > /evidence/os-release.txt
+          for package in libblas3 liblapack3; do
+            version=$(dpkg-query -W -f='${Version}' "$package")
+            case "$version" in 3.12.1-*) ;; *) echo "Unqualified $package version" >&2; exit 1 ;; esac
+          done
+          bash /reference-scripts/install_reference_debian.sh /tmp/reference-runtime
+          sha256sum /tmp/reference-runtime/downloads/* > /evidence/archive-sha256.txt
+          ldd /tmp/reference-runtime/root/usr/lib/R/bin/exec/R > /evidence/runtime-linkage.txt
+          R_LIBS_USER=/tmp/reference-runtime/library \
+            /tmp/reference-runtime/root/usr/bin/R --vanilla --slave \
+            --file=/reference-scripts/run_near_zero_reference.R \
+            --args /fixtures /evidence/oracle
+          REFERENCE
+          # Preserve the exact R input-roundtrip guard and the original v1 comparison.
+          # A completed diagnostic may report a failed numerical comparison.
+          python tests-validation/scripts/compare_near_zero.py \
+            "$out/fixtures" "$out/received" "$out/canonical-R-comparison.json" \
+            --reference "$out/reference-evidence/oracle"
       - name: Retain near-zero diagnostic or failed attempt
         if: always() && steps.near-zero.outcome != 'skipped'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

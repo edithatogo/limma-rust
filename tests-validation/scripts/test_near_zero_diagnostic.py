@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from compare_near_zero import FIELDS, receive_case, v1_matches
+from compare_near_zero import FIELDS, receive_case, v1_matches, verify_reference_inputs
 
 
 class DiagnosticTests(unittest.TestCase):
@@ -58,3 +58,23 @@ class DiagnosticTests(unittest.TestCase):
             write_rows()
             with self.assertRaisesRegex(ValueError, "family"):
                 receive_case(fixture, received)
+
+    def test_exact_float_identity_and_order(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, reference = root / 'source', root / 'reference'
+            source.mkdir()
+            reference.mkdir()
+            original = 'row,s_1,s_2\nf_1,1.0000000000000002,NA\nf_2,-0,2\n'
+            for name in ('input_log2.csv', 'design.csv', 'contrasts.csv'):
+                (source / name).write_text(original)
+                (reference / name).write_text(original)
+            verify_reference_inputs(source, reference)
+            for changed in (original.replace('1.0000000000000002', '1'),
+                            original.replace('NA', '0'),
+                            original.replace('-0', '0'),
+                            original.replace('s_1,s_2', 's_2,s_1'),
+                            original.replace('f_2,-0,2\n', '')):
+                (reference / 'input_log2.csv').write_text(changed)
+                with self.assertRaises(ValueError):
+                    verify_reference_inputs(source, reference)
