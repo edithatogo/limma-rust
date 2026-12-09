@@ -42,3 +42,51 @@ production backend. LM03 scientific admission is also separate.
 - [~] Task: Phase verification and checkpoint — the bounded named synthetic contract passes at the pinned producer source; production-interface acceptance and historical provenance remain open.
 
 The separate official owner-device runner gate in [LM01](../lm01_baseline_20261122/index.md) remains required before atlas production-backend admission. Cloud harness checks do not close it.
+
+### 9 December — near-zero producer diagnostic (in progress)
+
+Receive Atlas's [exact-rational discrepancy audit](https://github.com/edithatogo/rare-venomics/pull/161#issuecomment-7520794350). [Prospective diagnostic](../../../tests-validation/NEAR_ZERO_DIAGNOSTIC.md) uses the current named exporter, exact binary64 ordinary OLS reference and the canonical independently pinned R runtime. Preserve entire feature families, historical v1 failures and rank/nonfinite dispositions. No new numerical tolerance, method or production acceptance. Actual producer run, independent R oracle, comparison and prospective precision decision remain open; keep LM01 device, LM02 production exchange and LM03 scientific gates distinct. The draft is API-staged only; require actual installed-hook replay before integration.
+
+### 9 December — observed developer-dependency audit failure
+
+The [first draft Strict run](https://github.com/edithatogo/limma-rust/actions/runs/48090401510) at candidate `7ddd81b5d77dd67b7e7ffc04c69f96b8b2a66d17` failed before the new named diagnostic ran. Artifact `16180159647` (153873 B, SHA256 `c8fa7f42e66ee431101b1b8ac7bff380d2600c3f973a8ed05c3e79da3ed059ca`, 35 unique CRC-valid members) records three RustSec findings in the existing development-only serde_json 1.0.151: RUSTSEC-2026-0659 (patched >=1.0.156), RUSTSEC-2026-0650 and RUSTSEC-2026-0649 (patched >=1.0.157). Select minimum common fixed 1.0.157. [Upstream manifest](https://github.com/serde-rs/json/blob/v1.0.157/Cargo.toml) and official crates.io-index entry (blob `eb18e890dd6a80c3ceba2557f9051641a1e45b30`) agree on the version/MSRV 1.71, MIT OR Apache-2.0 licence, unchanged required dependency constraints and default std feature. New optional preserve_order dependency foldhash is not enabled by this crate. Existing locked versions meet all required constraints; only serde_json lock entry version and published checksum `debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc` change; minimum dev requirement raised to 1.0.157. No new resolved dependency, numerical kernel, tolerance or audit exception. The full dependency update is API-staged from registry evidence, not generated with local Cargo (unavailable); require actual `cargo metadata --locked`, dependency audit, full Strict, native-hook replay, exact-head review and diagnostic execution. Original failure retained. Do not merge until actual verification. Canonical R runtime also unavailable locally: Debian 13/GCC 14 identified, but exact package downloads fail DNS/access. Do not substitute another R version or claim reference execution.
+
+### 9 December — actual corrected native diagnostic
+
+[Observed receiving receipt](../../evidence/near-zero-native-2026-12-09.json): second run 48092208580 at candidate `f6598735c34868eb4d62c15e564e07e85a4c624c` passed all 29 Strict checks, 121 Rust tests per debug/release profile, 25 Python harness tests, two diagnostic boundary tests, privacy and Codecov. Actual locked dependency metadata and audit passed, no vulnerabilities or ignored advisories. The 396-row named diagnostic preserves all rows, matches rank/estimability on every row, and finds 12 nonzero sign disagreements in the near-collinear design (0 balanced). Exact-zero coefficient errors up to 4.658314012306874e-11 / 1.1915102032800107e-7; retain all numerical observations. Independent ordinary OLS audit is not R eBayes equivalence. Full fixture/native files remain in exact artifact 16180459904 (expires 22 December 2026 UTC); durable output publication requires reviewed retention and immutable readback. Canonical R packages still unavailable in the authoring environment. Do not set a tolerance from these observations.
+
+This candidate's ordinary hosted Strict run did not execute the installed native hook. Reuse the Atlas current-base replay pattern in the existing producer Strict job, with Limma's own pinned central scanner and tracked hook. Perform one actual staged commit and use its full Strict receipt (rather than duplicating the same checks); retain both pre-existing failure and ordinary successful CI. Hosted hook replay is not owner-device evidence. Fresh exact-head checks and review remain mandatory. Main protection remains absent; draft stays unmerged. No numerical changes or production admission.
+
+### 9 December — verified native-hook repeat and bounded canonical R replay
+
+The [actual installed-hook repeat](https://github.com/edithatogo/limma-rust/pull/9#issuecomment-7522375944) on prior candidate cd7931f944a625dc6572c8bed9e085e7399be6fe passed all 29 checks and 121 Rust tests per debug/release profile. Fourteen fixture/result/diagnostic members were byte-identical to the preceding run. Zero rank disagreements; 12 near-collinear nonzero sign disagreements remain, unchanged. Exact archive 16183811936, SHA256 cc2fdb0d23c3137a45e4f930f9c4cc3bab6a33ec0bb5dcd94931330e6b2adaea. No independent R comparison was run on that candidate.
+
+Local exact archive retrieval remains blocked by DNS/access. Reuse the existing hash-pinned Debian 13 reference installer and version guard in a free hosted, ephemeral AMD64 container on this owned draft only. Reviewed [Debian official manifest](https://docker.debian.net/) for 13.8/trixie-20261123 (amd64 sha256:1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9) and [Debian R core package metadata](https://packages.debian.org/trixie/r-base-core). Pin GCC/gfortran 14.2.0-19 and R core/dev 4.5.0-3; signed official Debian archive supplies test-only host libraries, with BLAS/LAPACK upstream version guard and complete resolved dpkg inventory, not a claim of a hermetic historical host. Existing exact five source archives retain their SHA256 requirements. No new core dependencies, secret, permissions, paid compute or new action. Bind only the public invented inputs and read-only reference scripts; compiled runtime remains ephemeral. Fail closed on unavailable packages, unexpected runtime or altered input, preserve actual logs and source/output identities. The R script now emits exact parsed matrix roundtrips, and the receiving comparator verifies row and column identities, binary64 equality including signed zero, and missingness before comparing the complete family with unchanged v1 bounds. Local red/green reproduction on exact previous comparator blob a1ebb111b2dbc5c939d432601a14aed78a575a90: red log SHA256 0af5abfe29ee04092ae63c9319cec61075171803de2072646ffaa794b73ace04; green log d21185adb315e390eadf2c33aa0a084b7ef4474866d12730aca67c466c6c1d05, one test passed (one-ULP change, NA/zero, signed zero, column order and missing row rejected). Corrected comparator local Git blob 07d97d3d1661c8260636a9f7e0a3acfb6438d35e. Actual hosted R execution and new current-head native hook/review remain required. Do not infer successful R parity or production admission from the staged workflow. No new tolerance policy.
+
+
+### 10 December — bounded canonical arithmetic correction
+
+The [executed diagnostic](../../../tests-validation/NEAR_ZERO_DIAGNOSTIC.md#10-december--executed-canonical-arithmetic-correction)
+and [source-bound evidence](../../evidence/canonical-blas-rounding-2026-12-10.json)
+retain the original 41/110 failed rows and actual norm-only 0/25,
+norm-plus-inverse 0/5, and final 0/0 outcomes. Three independent native
+red/green regressions cover canonical safe norm scaling, LAPACK triangular
+inverse update order, and the existing per-gene mean refinement. Both complete
+198-row families pass all 12 existing v1 numerical fields with zero rank
+disagreements; 125 native debug tests pass. This batch used verified retained
+independent canonical R outputs, without claiming a fresh R process.
+
+A separate failed baseline audit found three yanked development-only serde
+1.0.229 packages. Actual minimal resolution to 1.0.230 clears that audit and
+preserves all four named output files byte for byte before numerical edits.
+The baseline's local coverage ENOSPC and incomplete Strict receipt remain
+failed evidence. Current-candidate full Strict, actual installed native hook,
+independent review and hosted receiving still require their own integration
+receipts. Source, tests and the upstream redistribution notice are staged for
+that bounded review; original failures and fixed tolerances are retained.
+
+The f64 mean helper and unblocked inverse do not establish general long-double
+or large blocked-matrix identity. Final exact-rational nonzero sign
+mismatches remain 1/13, matching the canonical oracle and separate from parity.
+Keep the named producer's production acceptance, actual-device gate and
+scientific admission open; no method-precision policy changed.

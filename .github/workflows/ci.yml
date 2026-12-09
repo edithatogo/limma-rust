@@ -46,8 +46,135 @@ jobs:
         run: python scripts/bootstrap.py
       - name: Synchronise the locked developer environment
         run: uv sync --locked --python 3.15.2
+      - name: Replay actual staged native hook on the current PR merge tree
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          git merge-base --is-ancestor "$VERIFY_BASE" "$candidate"
+          guard="$RUNNER_TEMP/limma-privacy-source"
+          runtime="$RUNNER_TEMP/limma-privacy-guard"
+          # Use the already pinned central scanner and the repository's tracked hook.
+          mkdir -p artifacts/verification
+          test -z "$(find artifacts/verification -mindepth 1 -maxdepth 1 -print -quit)"
+          hook_log="$RUNNER_TEMP/limma-native-hook.log"
+          hook_receipt="$RUNNER_TEMP/limma-native-hook.json"
+          preserve_hook_evidence() {
+            local -a runs
+            local run
+            mapfile -t runs < <(find artifacts/verification -mindepth 1 -maxdepth 1 -type d ! -name ci)
+            mkdir -p artifacts/verification/ci
+            if [ "${#runs[@]}" -eq 1 ]; then
+              run="${runs[0]}"
+              cp -a "$run/." artifacts/verification/ci/
+            fi
+            if [ -f "$hook_log" ]; then
+              cp "$hook_log" artifacts/verification/ci/native-hook.log
+            fi
+            if [ -f "$hook_receipt" ]; then
+              cp "$hook_receipt" artifacts/verification/ci/native-hook.json
+            fi
+          }
+          trap preserve_hook_evidence EXIT
+          git clone --quiet --no-checkout https://github.com/edithatogo/repository-standards.git "$guard"
+          git -C "$guard" checkout --quiet --detach 0be4668d17ac3b6d902d4354bd01f420c7c29272
+          uv venv --python 3.15.2 "$RUNNER_TEMP/limma-privacy-bootstrap"
+          bash "$guard/privacy/install.sh" "$RUNNER_TEMP/limma-privacy-bootstrap/bin/python" "$runtime"
+          uv run --locked --python 3.15.2 python scripts/hooks.py install \
+            --privacy-root "$guard" --privacy-python "$runtime/venv/bin/python" --gitleaks "$runtime/bin/gitleaks"
+          git reset --soft "$VERIFY_BASE"
+          test "$(git write-tree)" = "$tree"
+          git -c user.name='GitHub Actions' -c user.email='github-actions[bot]@users.noreply.github.com' commit -m 'CI native-hook replay' 2>&1 | tee "$hook_log"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
+          printf '{"base":"%s","candidate":"%s","tree":"%s","replay_commit":"%s","hook_passed":true}\n' \
+            "$VERIFY_BASE" "$candidate" "$tree" "$(git rev-parse HEAD)" > "$hook_receipt"
+          git reset --hard "$candidate"
+          test "$(find artifacts/verification -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 1
+          preserve_hook_evidence
+          test -f artifacts/verification/ci/receipt.json
+          test -f artifacts/verification/ci/native-hook.json
+          trap - EXIT
       - name: Run the strict local command
+        if: github.event_name != 'pull_request'
         run: uv run --locked python scripts/verify.py --output artifacts/verification/ci
+      - name: Run bounded named near-zero diagnostic on changed qualification source
+        id: near-zero
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet "$VERIFY_BASE" HEAD -- tests-validation/scripts/near_zero_fixture.py tests-validation/scripts/compare_near_zero.py tests-validation/scripts/run_near_zero_reference.R tests-validation/scripts/test_near_zero_diagnostic.py; then
+            exit 0
+          fi
+          out=artifacts/near-zero-diagnostic
+          mkdir -p "$out/received"
+          git rev-parse HEAD > "$out/source-revision.txt"
+          rustc -Vv > "$out/rust-version.txt"
+          python --version > "$out/python-version.txt"
+          python -m unittest discover -s tests-validation/scripts -p test_near_zero_diagnostic.py -v 2>&1 | tee "$out/diagnostic-tests.log"
+          python tests-validation/scripts/near_zero_fixture.py "$out/fixtures"
+          for case in balanced near_collinear; do
+            cargo run --locked --example export_named -- "$out/fixtures/$case" "$out/received/$case" log2_methylation_odds 2>&1 | tee "$out/$case.log"
+          done
+          python tests-validation/scripts/compare_near_zero.py "$out/fixtures" "$out/received" "$out/diagnostic.json"
+      - name: Qualify the canonical R oracle in an isolated Debian 13 reference environment
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 9 && github.event.pull_request.head.repo.id == 1467383364 && github.event.pull_request.head.ref == 'qualification/lm02-near-zero-diagnostic-20261209'
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/artifacts/near-zero-diagnostic"
+          test -f "$out/diagnostic.json"
+          mkdir "$out/reference-evidence"
+          # Debian official amd64 image, 13.8 / trixie-20261123, immutable manifest.
+          image=debian@sha256:1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9
+          docker pull --platform linux/amd64 "$image" 2>&1 | tee "$out/reference-evidence/image-pull.log"
+          docker image inspect "$image" --format '{{json .RepoDigests}}' > "$out/reference-evidence/image-digests.json"
+          # Only public synthetic inputs and the reference scripts enter this container.
+          # No runtime secrets, host home, Git directory, socket or mutable source mount.
+          docker run --rm -i --pull=never --platform linux/amd64 \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/tests-validation/scripts,target=/reference-scripts,readonly" \
+            --mount "type=bind,source=$out/fixtures,target=/fixtures,readonly" \
+            --mount "type=bind,source=$out/reference-evidence,target=/evidence" \
+            "$image" bash -se <<'REFERENCE' 2>&1 | tee "$out/reference-evidence/replay.log"
+          set -euo pipefail
+          umask 022
+          export DEBIAN_FRONTEND=noninteractive TZ=UTC LC_ALL=C
+          # Use Debian's signed package metadata for test-only host headers/libraries.
+          # The numerical package archives themselves remain hash-pinned by the existing recipe.
+          apt-get -q update
+          apt-get -q -y --no-install-recommends install ca-certificates curl make \
+            gcc-14=14.2.0-19 gfortran-14=14.2.0-19 \
+            r-base-core=4.5.0-3 r-base-dev=4.5.0-3 libblas3 liblapack3
+          dpkg-query -W > /evidence/debian-package-versions.tsv
+          gcc-14 --version > /evidence/compiler.txt
+          cat /etc/os-release > /evidence/os-release.txt
+          for package in libblas3 liblapack3; do
+            version=$(dpkg-query -W -f='${Version}' "$package")
+            case "$version" in 3.12.1-*) ;; *) echo "Unqualified $package version" >&2; exit 1 ;; esac
+          done
+          bash /reference-scripts/install_reference_debian.sh /tmp/reference-runtime
+          sha256sum /tmp/reference-runtime/downloads/* > /evidence/archive-sha256.txt
+          ldd /tmp/reference-runtime/root/usr/lib/R/bin/exec/R > /evidence/runtime-linkage.txt
+          R_LIBS_USER=/tmp/reference-runtime/library \
+            /tmp/reference-runtime/root/usr/bin/R --vanilla --slave \
+            --file=/reference-scripts/run_near_zero_reference.R \
+            --args /fixtures /evidence/oracle
+          REFERENCE
+          # Preserve the exact R input-roundtrip guard and the original v1 comparison.
+          # A completed diagnostic may report a failed numerical comparison.
+          python tests-validation/scripts/compare_near_zero.py \
+            "$out/fixtures" "$out/received" "$out/canonical-R-comparison.json" \
+            --reference "$out/reference-evidence/oracle"
+      - name: Retain near-zero diagnostic or failed attempt
+        if: always() && steps.near-zero.outcome != 'skipped'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: near-zero-diagnostic-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/near-zero-diagnostic/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Publish measured coverage
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:

@@ -2,7 +2,7 @@
 //! weights, no duplicate spots. The block path (`gls.series`) is in `block`. Matrices are
 //! column-major `f64` slices; `NaN` plays R's `NA`.
 
-use crate::linalg::chol2inv_upper;
+use crate::linalg::{chol2inv_upper, mean};
 use crate::linpack::{lm_fit, qr_decompose, Qr};
 use crate::{LimmaError, Result};
 
@@ -155,8 +155,10 @@ pub fn lm_series(
             }
             df_residual[g] = out.df_residual as f64;
             if out.df_residual > 0 {
-                let ss: f64 = out.effects[r..].iter().map(|e| e * e).sum();
-                sigma[g] = (ss / out.df_residual as f64).sqrt();
+                // lm.series uses mean(effects^2) in this per-gene branch;
+                // retain R's mean refinement through the existing helper.
+                let squares: Vec<f64> = out.effects[r..].iter().map(|e| e * e).collect();
+                sigma[g] = mean(&squares).sqrt();
             }
         }
     }
@@ -190,6 +192,86 @@ pub fn design_cov(design: &[f64], n: usize, p: usize) -> (Vec<f64>, Vec<usize>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn per_gene_sigma_preserves_r_mean_refinement() {
+        // Canonical R 4.5.0/limma 3.68.5 near-collinear f_0058, original
+        // independently retained oracle. A second all-missing row selects
+        // the per-gene branch, as in the complete 198-row reference family.
+        let y = [
+            1048831.9999389648,
+            1048319.9999389648,
+            1049087.9999389648,
+            1048063.9999389648,
+            1048832.0000610352,
+            1048320.0000610352,
+            1049088.0000610352,
+            1048064.0000610352,
+            1048832.2538452148,
+            1048320.2538452148,
+            1049088.2538452148,
+            1048064.2538452148,
+            1048832.2539672852,
+            1048320.2539672852,
+            1049088.2539672852,
+            1048064.2539672852,
+        ];
+        let design = [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            -0.000244140625,
+            -0.000244140625,
+            -0.000244140625,
+            -0.000244140625,
+            0.000244140625,
+            0.000244140625,
+            0.000244140625,
+            0.000244140625,
+            0.999755859375,
+            0.999755859375,
+            0.999755859375,
+            0.999755859375,
+            1.000244140625,
+            1.000244140625,
+            1.000244140625,
+            1.000244140625,
+        ];
+        let m: Vec<f64> = y.into_iter().flat_map(|value| [value, f64::NAN]).collect();
+        let fit = lm_series(&m, 2, 16, &design, 3).unwrap();
+        let ordinary_se = fit.sigma[0] * fit.stdev_unscaled[2];
+        assert_eq!(ordinary_se.to_bits(), 0x411c10dc32d57c37);
+        assert!(fit.sigma[1].is_nan());
+    }
 
     #[test]
     fn sweep_and_per_gene_branches_agree_on_finite_data() {
