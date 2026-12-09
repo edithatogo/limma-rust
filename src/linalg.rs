@@ -74,8 +74,9 @@ pub fn chol_upper(a: &[f64], n: usize) -> Result<Vec<f64>> {
     Ok(u)
 }
 
-/// Inverse of an upper-triangular `n x n` matrix (LAPACK dtrtri, upper,
-/// non-unit).
+/// Inverse of an upper-triangular `n x n` matrix (LAPACK dtrti2, upper,
+/// non-unit). Preserve its column-update and final-scaling order.
+/// See LICENSES/Reference-LAPACK.txt for the reference algorithm's notice.
 pub fn inv_upper(r: &[f64], n: usize) -> Result<Vec<f64>> {
     let mut inv = vec![0.0; n * n];
     for j in 0..n {
@@ -88,13 +89,21 @@ pub fn inv_upper(r: &[f64], n: usize) -> Result<Vec<f64>> {
             )));
         }
         inv[j * n + j] = 1.0 / rjj;
-        // Column j of the inverse, rows i < j: solve R[i..j, i..j] x = -R[i..j, j] * inv[j,j]
-        for i in (0..j).rev() {
-            let mut s = 0.0;
-            for k in (i + 1)..=j {
-                s += r[k * n + i] * inv[j * n + k];
+        inv[j * n..j * n + j].copy_from_slice(&r[j * n..j * n + j]);
+        // DTRMV with the already inverted leading block, then DSCAL by -1/Rjj.
+        // An algebraically equivalent backward solve changes rounding.
+        for k in 0..j {
+            let value = inv[j * n + k];
+            if value != 0.0 {
+                for i in 0..k {
+                    inv[j * n + i] += value * inv[k * n + i];
+                }
+                inv[j * n + k] *= inv[k * n + k];
             }
-            inv[j * n + i] = -s / r[i * n + i];
+        }
+        let scale = -inv[j * n + j];
+        for i in 0..j {
+            inv[j * n + i] *= scale;
         }
     }
     Ok(inv)
@@ -428,6 +437,33 @@ pub fn approx_rule2_ties_mean(x: &[f64], y: &[f64], xout: &[f64]) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inverse_matches_canonical_lapack_update_order() {
+        // Actual Reference-LAPACK 3.12.1 DTRTRI, upper/non-unit.
+        let input = [0.3, 0.0, 0.0, 0.7, 0.9, 0.0, -0.2, 1.1, 2.3];
+        let expected = [
+            0x400aaaaaaaaaaaab,
+            0x0000000000000000,
+            0x0000000000000000,
+            0xc004bda12f684bdb,
+            0x3ff1c71c71c71c72,
+            0x0000000000000000,
+            0x3ff87a05c5764ffb,
+            0xbfe1013c995a47bc,
+            0x3fdbd37a6f4de9be,
+        ];
+        let actual = inv_upper(&input, 3).unwrap();
+        for (value, bits) in actual.iter().zip(expected) {
+            assert_eq!(value.to_bits(), bits);
+        }
+        assert!(inv_upper(&[0.0], 1).is_err());
+        assert!(inv_upper(&[], 0).unwrap().is_empty());
+        assert_eq!(
+            inv_upper(&[1.0, 0.0, 0.0, 1.0], 2).unwrap(),
+            [1.0, 0.0, 0.0, 1.0]
+        );
+    }
 
     #[test]
     fn chol_and_chol2inv_roundtrip() {

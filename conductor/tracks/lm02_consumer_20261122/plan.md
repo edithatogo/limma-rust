@@ -62,3 +62,31 @@ This candidate's ordinary hosted Strict run did not execute the installed native
 The [actual installed-hook repeat](https://github.com/edithatogo/limma-rust/pull/9#issuecomment-7522375944) on prior candidate cd7931f944a625dc6572c8bed9e085e7399be6fe passed all 29 checks and 121 Rust tests per debug/release profile. Fourteen fixture/result/diagnostic members were byte-identical to the preceding run. Zero rank disagreements; 12 near-collinear nonzero sign disagreements remain, unchanged. Exact archive 16183811936, SHA256 cc2fdb0d23c3137a45e4f930f9c4cc3bab6a33ec0bb5dcd94931330e6b2adaea. No independent R comparison was run on that candidate.
 
 Local exact archive retrieval remains blocked by DNS/access. Reuse the existing hash-pinned Debian 13 reference installer and version guard in a free hosted, ephemeral AMD64 container on this owned draft only. Reviewed [Debian official manifest](https://docker.debian.net/) for 13.8/trixie-20261123 (amd64 sha256:1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9) and [Debian R core package metadata](https://packages.debian.org/trixie/r-base-core). Pin GCC/gfortran 14.2.0-19 and R core/dev 4.5.0-3; signed official Debian archive supplies test-only host libraries, with BLAS/LAPACK upstream version guard and complete resolved dpkg inventory, not a claim of a hermetic historical host. Existing exact five source archives retain their SHA256 requirements. No new core dependencies, secret, permissions, paid compute or new action. Bind only the public invented inputs and read-only reference scripts; compiled runtime remains ephemeral. Fail closed on unavailable packages, unexpected runtime or altered input, preserve actual logs and source/output identities. The R script now emits exact parsed matrix roundtrips, and the receiving comparator verifies row and column identities, binary64 equality including signed zero, and missingness before comparing the complete family with unchanged v1 bounds. Local red/green reproduction on exact previous comparator blob a1ebb111b2dbc5c939d432601a14aed78a575a90: red log SHA256 0af5abfe29ee04092ae63c9319cec61075171803de2072646ffaa794b73ace04; green log d21185adb315e390eadf2c33aa0a084b7ef4474866d12730aca67c466c6c1d05, one test passed (one-ULP change, NA/zero, signed zero, column order and missing row rejected). Corrected comparator local Git blob 07d97d3d1661c8260636a9f7e0a3acfb6438d35e. Actual hosted R execution and new current-head native hook/review remain required. Do not infer successful R parity or production admission from the staged workflow. No new tolerance policy.
+
+
+### 10 December — bounded canonical arithmetic correction
+
+The [executed diagnostic](../../../tests-validation/NEAR_ZERO_DIAGNOSTIC.md#10-december--executed-canonical-arithmetic-correction)
+and [source-bound evidence](../../evidence/canonical-blas-rounding-2026-12-10.json)
+retain the original 41/110 failed rows and actual norm-only 0/25,
+norm-plus-inverse 0/5, and final 0/0 outcomes. Three independent native
+red/green regressions cover canonical safe norm scaling, LAPACK triangular
+inverse update order, and the existing per-gene mean refinement. Both complete
+198-row families pass all 12 existing v1 numerical fields with zero rank
+disagreements; 125 native debug tests pass. This batch used verified retained
+independent canonical R outputs, without claiming a fresh R process.
+
+A separate failed baseline audit found three yanked development-only serde
+1.0.229 packages. Actual minimal resolution to 1.0.230 clears that audit and
+preserves all four named output files byte for byte before numerical edits.
+The baseline's local coverage ENOSPC and incomplete Strict receipt remain
+failed evidence. Current-candidate full Strict, actual installed native hook,
+independent review and hosted receiving still require their own integration
+receipts. Source, tests and the upstream redistribution notice are staged for
+that bounded review; original failures and fixed tolerances are retained.
+
+The f64 mean helper and unblocked inverse do not establish general long-double
+or large blocked-matrix identity. Final exact-rational nonzero sign
+mismatches remain 1/13, matching the canonical oracle and separate from parity.
+Keep the named producer's production acceptance, actual-device gate and
+scientific admission open; no method-precision policy changed.

@@ -11,28 +11,64 @@
 
 use crate::{LimmaError, Result};
 
-/// Reference-BLAS `dnrm2` (scaled sum of squares).
+/// Reference-BLAS 3.12.1 `dnrm2` with safe scaling for binary64.
+///
+/// The canonical R reference links this three-accumulator algorithm. The older
+/// running-scale algorithm changes rounding even for ordinary finite vectors;
+/// that changes Householder reflectors and near-zero fitted coefficients.
+/// Adapted from Reference-LAPACK v3.12.1, BLAS/SRC/dnrm2.f90 (Algorithm 978).
+/// See LICENSES/Reference-LAPACK.txt for its copyright and redistribution notice.
 pub fn dnrm2(x: &[f64]) -> f64 {
-    match x.len() {
-        0 => 0.0,
-        1 => x[0].abs(),
-        _ => {
-            let mut scale = 0.0f64;
-            let mut ssq = 1.0f64;
-            for &xi in x {
-                if xi != 0.0 {
-                    let absxi = xi.abs();
-                    if scale < absxi {
-                        ssq = 1.0 + ssq * (scale / absxi) * (scale / absxi);
-                        scale = absxi;
-                    } else {
-                        ssq += (absxi / scale) * (absxi / scale);
-                    }
-                }
+    // Exact powers of two from the reference algorithm's binary64 model:
+    // tsml = 2^-511, tbig = 2^486, ssml = 2^537, sbig = 2^-538.
+    const TSML: f64 = f64::from_bits(512_u64 << 52);
+    const TBIG: f64 = f64::from_bits(1509_u64 << 52);
+    const SSML: f64 = f64::from_bits(1560_u64 << 52);
+    const SBIG: f64 = f64::from_bits(485_u64 << 52);
+
+    let mut notbig = true;
+    let mut asml = 0.0;
+    let mut amed = 0.0;
+    let mut abig = 0.0;
+    for &value in x {
+        let ax = value.abs();
+        if ax > TBIG {
+            let scaled = ax * SBIG;
+            abig += scaled * scaled;
+            notbig = false;
+        } else if ax < TSML {
+            if notbig {
+                let scaled = ax * SSML;
+                asml += scaled * scaled;
             }
-            scale * ssq.sqrt()
+        } else {
+            amed += ax * ax;
         }
     }
+
+    let (scale, sumsq) = if abig > 0.0 {
+        if amed > 0.0 || amed.is_nan() {
+            abig += (amed * SBIG) * SBIG;
+        }
+        (1.0 / SBIG, abig)
+    } else if asml > 0.0 {
+        if amed > 0.0 || amed.is_nan() {
+            let amed = amed.sqrt();
+            let asml = asml.sqrt() / SSML;
+            let (ymin, ymax) = if asml > amed {
+                (amed, asml)
+            } else {
+                (asml, amed)
+            };
+            let ratio = ymin / ymax;
+            (1.0, ymax * ymax * (1.0 + ratio * ratio))
+        } else {
+            (1.0 / SSML, asml)
+        }
+    } else {
+        (1.0, amed)
+    };
+    scale * sumsq.sqrt()
 }
 
 fn ddot(x: &[f64], y: &[f64]) -> f64 {
@@ -339,6 +375,86 @@ pub fn lm_fit(x: &[f64], n: usize, p: usize, y: &[f64], tol: f64) -> Result<LmFi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn norm_matches_canonical_blas_scaling_and_rounding() {
+        // Independent Reference-BLAS 3.12.1 outputs, including the first
+        // balanced-design reflector, both scaling boundaries, subnormals,
+        // empty/signed-zero vectors and representable/overflowing large norms.
+        // Existing running-scale dnrm2 fails the [1, 2, 3] case by one ULP.
+        let cases: &[(&[f64], u64)] = &[
+            (&[], 0x0000000000000000),
+            (&[0.0, -0.0], 0x0000000000000000),
+            (&[1.0, 2.0, 3.0], 0x400deeea11683f49),
+            (&[3.0, 4.0], 0x4014000000000000),
+            (
+                &[
+                    -0.4, -0.4, -0.4, -0.4, -0.4, -0.4, -0.4, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6,
+                    0.6,
+                ],
+                0x3fffffffffffffff,
+            ),
+            (
+                &[
+                    1.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25,
+                    0.25, 0.25, 0.25,
+                ],
+                0x3ff94c583ada5b53,
+            ),
+            (&[1e+300, 1e-300], 0x7e37e43c8800759c),
+            (&[1e-300, 1e-300], 0x01ae4e8d12762225),
+            (&[1e+300, 1e+300], 0x7e40e4d50f99b211),
+            (&[1.0, 1e-300], 0x3ff0000000000000),
+            (&[1e-300, 1.0], 0x3ff0000000000000),
+            (
+                &[1.997919072202235e+146, 1.0, 1.9979190722022355e+146],
+                0x5e56a09e667f3bcd,
+            ),
+            (
+                &[1.4916681462400413e-154, 1.4916681462400412e-154],
+                0x2006a09e667f3bcc,
+            ),
+            (&[5e-324], 0x0000000000000001),
+            (&[5e-324, 5e-324], 0x0000000000000001),
+            (&[1.7976931348623157e+308], 0x7fefffffffffffff),
+            (
+                &[1.7976931348623157e+308, 1.7976931348623157e+308],
+                0x7ff0000000000000,
+            ),
+        ];
+        for &(input, bits) in cases {
+            assert_eq!(dnrm2(input).to_bits(), bits, "input {input:?}");
+        }
+        // Multiple small components can outweigh a middle-range component.
+        let tsml = f64::from_bits(512_u64 << 52);
+        let small = 0.75 * tsml;
+        assert_eq!(
+            dnrm2(&[small, small, small, small, tsml]).to_bits(),
+            0x200cd82b446159f3,
+        );
+    }
+
+    #[test]
+    fn norm_preserves_nonfinite_classification() {
+        let tiny = f64::from_bits(1);
+        for input in [
+            &[f64::INFINITY][..],
+            &[f64::NEG_INFINITY][..],
+            &[f64::INFINITY, 1.0, tiny][..],
+            &[tiny, f64::INFINITY][..],
+        ] {
+            assert_eq!(dnrm2(input), f64::INFINITY);
+        }
+        for input in [
+            &[f64::NAN][..],
+            &[f64::NAN, 1.0][..],
+            &[f64::INFINITY, f64::NAN][..],
+            &[f64::NAN, f64::INFINITY][..],
+            &[tiny, f64::NAN][..],
+        ] {
+            assert!(dnrm2(input).is_nan());
+        }
+    }
 
     #[test]
     fn full_rank_small() {
