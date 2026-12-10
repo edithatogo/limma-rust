@@ -90,3 +90,28 @@ or large blocked-matrix identity. Final exact-rational nonzero sign
 mismatches remain 1/13, matching the canonical oracle and separate from parity.
 Keep the named producer's production acceptance, actual-device gate and
 scientific admission open; no method-precision policy changed.
+
+### 10 December — canonical runtime contract enforcement (in progress)
+
+- [x] Enforce the source-owned canonical R/limma/statmod and actual BLAS/LAPACK
+  binary identities before and after the existing bounded oracle invocation.
+  Preserve observed mismatch records and all existing numerical files and bounds.
+- [x] Execute the real canonical guard, its altered-observation negative controls,
+  and a fresh oracle replay; compare all ten numerical/input-roundtrip files with
+  the retained canonical source evidence. Session/process records are separately
+  identified and need not have identical bytes.
+- [ ] Receive independent review, current candidate Strict/installed-hook and
+  scoped hosted reference replay before merging this implementation increment.
+
+The authoritative named contract now distinguishes canonical parity, another
+runtime's compatibility, and independently grounded mathematical accuracy.
+Atlas's full-width R 4.5.2/limma 3.66.0 relative-t comparison remains unaccepted;
+no numerical algorithm, fixture, tolerance, reference value, core dependency or
+scientific admission is changed. This does not complete parent LM02 or LM01/LM03.
+
+The [executed source-bound receipt](../../evidence/canonical-runtime-guard-2026-12-10.json)
+records the actual canonical observation and nine altered-observation controls,
+then a fresh oracle process. Both commands exited zero. All ten numerical and
+input-roundtrip files match the original retained canonical SHA256 pins exactly;
+the accepted runtime observation is identical before and after fitting. This is
+fresh R evidence and does not imply a fresh Rust comparison or full-width pass.

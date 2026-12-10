@@ -1,12 +1,15 @@
 #!/usr/bin/env Rscript
-# Proposed isolated oracle replay. Requires the producer's canonical versions.
-# Run: Rscript --vanilla run_pinned_reference.R FIXTURE_ROOT NEW_OUTPUT
+# Isolated canonical oracle replay; incompatible runtime observations are retained.
+# Run: Rscript --vanilla run_near_zero_reference.R FIXTURE_ROOT NEW_OUTPUT
 args <- commandArgs(trailingOnly=TRUE)
-stopifnot(length(args) == 2L, getRversion() == "4.5.0",
-          as.character(packageVersion("limma")) == "3.68.5",
-          as.character(packageVersion("statmod")) == "1.5.2")
+stopifnot(length(args) == 2L)
 if (file.exists(args[2])) stop("new output path required")
 dir.create(args[2], recursive=TRUE)
+script_arg <- grep("^--file=", commandArgs(), value=TRUE)
+stopifnot(length(script_arg) == 1L)
+script <- normalizePath(sub("^--file=", "", script_arg), mustWork=TRUE)
+source(file.path(dirname(script), "reference_runtime.R"))
+before <- canonical_reference_runtime(args[2], "runtime-before")
 read_mat <- function(path) as.matrix(read.csv(path, row.names=1, check.names=FALSE))
 write_mat <- function(x,path) {
     x <- as.matrix(x)
@@ -42,3 +45,5 @@ for (id in c("balanced","near_collinear")) {
         file.path(target,"toptable.csv"))
 }
 writeLines(capture.output(sessionInfo()),file.path(args[2],"session-info.txt"))
+after <- canonical_reference_runtime(args[2], "runtime-after")
+if (!identical(before, after)) stop("canonical runtime changed during reference execution")

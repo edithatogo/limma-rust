@@ -104,7 +104,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git diff --quiet "$VERIFY_BASE" HEAD -- tests-validation/scripts/near_zero_fixture.py tests-validation/scripts/compare_near_zero.py tests-validation/scripts/run_near_zero_reference.R tests-validation/scripts/test_near_zero_diagnostic.py; then
+          if git diff --quiet "$VERIFY_BASE" HEAD -- tests-validation/scripts/near_zero_fixture.py tests-validation/scripts/compare_near_zero.py tests-validation/scripts/run_near_zero_reference.R tests-validation/scripts/test_near_zero_diagnostic.py tests-validation/scripts/reference_runtime.R tests-validation/scripts/test_reference_runtime.R tests-validation/scripts/reference-environment.json; then
             exit 0
           fi
           out=artifacts/near-zero-diagnostic
@@ -119,7 +119,7 @@ jobs:
           done
           python tests-validation/scripts/compare_near_zero.py "$out/fixtures" "$out/received" "$out/diagnostic.json"
       - name: Qualify the canonical R oracle in an isolated Debian 13 reference environment
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 9 && github.event.pull_request.head.repo.id == 1467383364 && github.event.pull_request.head.ref == 'qualification/lm02-near-zero-diagnostic-20261209'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == 1467383364 && ((github.event.pull_request.number == 9 && github.event.pull_request.head.ref == 'qualification/lm02-near-zero-diagnostic-20261209') || github.event.pull_request.head.ref == 'qualification/lm02-reference-runtime-20261210')
         timeout-minutes: 15
         shell: bash
         run: |
@@ -157,6 +157,10 @@ jobs:
           bash /reference-scripts/install_reference_debian.sh /tmp/reference-runtime
           sha256sum /tmp/reference-runtime/downloads/* > /evidence/archive-sha256.txt
           ldd /tmp/reference-runtime/root/usr/lib/R/bin/exec/R > /evidence/runtime-linkage.txt
+          R_LIBS_USER=/tmp/reference-runtime/library \
+            /tmp/reference-runtime/root/usr/bin/R --vanilla --slave \
+            --file=/reference-scripts/test_reference_runtime.R \
+            --args /reference-scripts /evidence/runtime-guard-tests
           R_LIBS_USER=/tmp/reference-runtime/library \
             /tmp/reference-runtime/root/usr/bin/R --vanilla --slave \
             --file=/reference-scripts/run_near_zero_reference.R \

@@ -88,6 +88,53 @@ unchanged.
 
 The tests compare estimates and confidence bounds at absolute `1e-10`; unscaled SD, ordinary/moderated SE, posterior variance, t and residual df at relative `1e-8`; total df at relative `1e-6`; and p/BH p at `max(1e-12, 1e-8 × |reference|)`. Ordinary SE is checked against the independent R residual sigma and unscaled SD; moderated SE has its own independently exported reference. Existing tolerance policies and reference files are unchanged. NaNs/infinities must agree in kind and sign where applicable.
 
+### Canonical runtime and compatibility evidence
+
+The live bounded near-zero replay now requires the exact canonical R runtime
+recorded in [reference-environment.json](../tests-validation/scripts/reference-environment.json).
+It observes R 4.5.0, limma 3.68.5 and statmod 1.5.2, hashes the actual Reference
+BLAS/LAPACK binaries reported by R, confirms both paths appear in Linux process
+mappings, and requires an empty `LD_PRELOAD`. The two binary hashes come from
+the [retained canonical evidence](../conductor/evidence/canonical-blas-rounding-2026-12-10.json),
+not from whichever libraries happen to be present at invocation. The expected
+Debian library filenames end in `3.12.1`; R reports LAPACK `3.12.0`. These are
+distinct observations, and both must match. The
+[executable guard](../tests-validation/scripts/reference_runtime.R) writes the
+observed runtime and mappings before accepting it and repeats the check after
+fitting. A mismatch rejects the canonical replay without changing a reference
+value or a comparison tolerance.
+
+This guard establishes a bounded library identity. It does not establish every
+resolved numerical symbol, a CPU dispatch profile, a hermetic host, or owner-device
+acceptance. Existing committed reference tests remain independently identified
+historical evidence. The live guard applies to `run_near_zero_reference.R`; it
+does not silently relabel another generator's historical execution.
+
+| Evidence | Acceptance meaning |
+|---|---|
+| Canonical v1 parity | Exact source, supported input family and canonical numerical runtime, compared with the unchanged v1 bounds above |
+| Another R, limma, BLAS, LAPACK or CPU environment | A separately identified compatibility experiment; a canonical pass does not satisfy it |
+| Independent mathematical accuracy | Agreement with an independently specified mathematical target and prospective error criterion; R-to-Rust parity alone does not establish it |
+
+In particular, the relative-only bound is exactly
+`abs(actual - reference) <= 1e-8 * abs(reference)`, with no absolute floor.
+At a reference value of zero it requires an exactly zero result. Near zero it
+compares the relative size of rounding residuals. The Atlas full-width synthetic
+challenge with R 4.5.2/limma 3.66.0 remains a separate, **failed/unaccepted**
+compatibility gate. Its [received exact-rational audit](https://github.com/edithatogo/rare-venomics/blob/3d020177ae3ba74d5ff5b0b47017ca581f3b7176/research/qualification/native-method-matched-reference-receiving-2026-12-09.json)
+identifies mathematically zero case contrasts among the failed relative-t rows;
+that diagnosis does not convert those failures into passes. The two canonical
+198-row families also do not establish 408,966-row production acceptance.
+
+For an exactly zero ordinary contrast with a finite positive moderated standard
+error, the mathematical t statistic is zero. A future accuracy contract may use
+that independent ground truth and an error analysis appropriate to the numerical
+operation, but it must be specified and reviewed before its acceptance fixtures.
+No such replacement criterion, rounding of real effects, alternate CPU profile,
+relaxed tolerance or reference substitution is introduced here. The established
+Atlas R analysis route retains its own source, admission and numerical receiving
+gates and does not depend on passing this optional Rust compatibility experiment.
+
 The executable round-trip tests parse every exported numerical field back to float64, require exact bits for non-NaN values, and preserve NaN, all IDs, row order, scales and warnings. Invalid-shape, ID, ordering, nonfinite-input, zero-contrast and unsupported-domain tests exercise rejection paths. Atlas must run this actual executable and validate the received files against this contract and the independent reference before recording its bounded synthetic consumer acceptance.
 
 Cargo's native `test = true` declaration makes the example's two tests mandatory
