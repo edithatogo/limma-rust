@@ -1,0 +1,170 @@
+{
+  "scope": "Fresh canonical runtime guard and existing invented 198-row paired-family oracle only; no Rust execution or full-width acceptance",
+  "observed_at_utc": "2026-12-10T06:22:58.408039+00:00",
+  "commands": [
+    {
+      "name": "runtime-guard-v2",
+      "command": [
+        "<qualified-canonical-R>",
+        "--vanilla",
+        "--slave",
+        "--file=tests-validation/scripts/test_reference_runtime.R",
+        "--args",
+        "tests-validation/scripts",
+        "<local-evidence>/runtime-guard-v2"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 0.7684626379996189
+    },
+    {
+      "name": "canonical-oracle-guarded",
+      "command": [
+        "<qualified-canonical-R>",
+        "--vanilla",
+        "--slave",
+        "--file=tests-validation/scripts/run_near_zero_reference.R",
+        "--args",
+        "<local-evidence>/canonical-fixtures",
+        "<local-evidence>/canonical-oracle-guarded"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 1.0078809740007273
+    }
+  ],
+  "guard": {
+    "actual_observation_passed": true,
+    "simulated_altered_observations_rejected": 9
+  },
+  "canonical_numerical_and_input_roundtrip_files": [
+    {
+      "path": "balanced/contrasts.csv",
+      "sha256": "be041692014dba226cc9ba28894b1b9634a3dbec06cfd8dc66dc2475971f82ab",
+      "retained_sha256": "be041692014dba226cc9ba28894b1b9634a3dbec06cfd8dc66dc2475971f82ab",
+      "same_sha256": true
+    },
+    {
+      "path": "balanced/design.csv",
+      "sha256": "830be1b852aa3df2464672dc620f7d8a932880ee06398394588ff48a5d34e409",
+      "retained_sha256": "830be1b852aa3df2464672dc620f7d8a932880ee06398394588ff48a5d34e409",
+      "same_sha256": true
+    },
+    {
+      "path": "balanced/input_log2.csv",
+      "sha256": "afb8f42f802cdbdd29a311d2d6fdf25668bcda3654434ffce646a736adc6b487",
+      "retained_sha256": "afb8f42f802cdbdd29a311d2d6fdf25668bcda3654434ffce646a736adc6b487",
+      "same_sha256": true
+    },
+    {
+      "path": "balanced/oracle.csv",
+      "sha256": "5ed9fd3acfe5deeb930f1e0c094fe06219f08979ba690e366a0659a1351097ab",
+      "retained_sha256": "5ed9fd3acfe5deeb930f1e0c094fe06219f08979ba690e366a0659a1351097ab",
+      "same_sha256": true
+    },
+    {
+      "path": "balanced/toptable.csv",
+      "sha256": "5448274b9d94d2f1951369d322e581d2da9afcb987d8b1a7d2ce3af576883cde",
+      "retained_sha256": "5448274b9d94d2f1951369d322e581d2da9afcb987d8b1a7d2ce3af576883cde",
+      "same_sha256": true
+    },
+    {
+      "path": "near_collinear/contrasts.csv",
+      "sha256": "be041692014dba226cc9ba28894b1b9634a3dbec06cfd8dc66dc2475971f82ab",
+      "retained_sha256": "be041692014dba226cc9ba28894b1b9634a3dbec06cfd8dc66dc2475971f82ab",
+      "same_sha256": true
+    },
+    {
+      "path": "near_collinear/design.csv",
+      "sha256": "1eb25886d10fec9743dd355c09ee35b23eac3633c2c11ebc81e6645ad774af6f",
+      "retained_sha256": "1eb25886d10fec9743dd355c09ee35b23eac3633c2c11ebc81e6645ad774af6f",
+      "same_sha256": true
+    },
+    {
+      "path": "near_collinear/input_log2.csv",
+      "sha256": "858e5629e7960e8fa410ac75b8b6e1cb4949d18b1dd8939b0ac06e419a063da4",
+      "retained_sha256": "858e5629e7960e8fa410ac75b8b6e1cb4949d18b1dd8939b0ac06e419a063da4",
+      "same_sha256": true
+    },
+    {
+      "path": "near_collinear/oracle.csv",
+      "sha256": "a62bdd1babfc870d3d80fed4d58d6b659f134844309fdadd9269973891be44aa",
+      "retained_sha256": "a62bdd1babfc870d3d80fed4d58d6b659f134844309fdadd9269973891be44aa",
+      "same_sha256": true
+    },
+    {
+      "path": "near_collinear/toptable.csv",
+      "sha256": "5c665557c3c21bbb3bd36a8a98ca193dcd5c28903b6bc31c8bad69608b204a5a",
+      "retained_sha256": "5c665557c3c21bbb3bd36a8a98ca193dcd5c28903b6bc31c8bad69608b204a5a",
+      "same_sha256": true
+    }
+  ],
+  "source_sha256": {
+    "tests-validation/scripts/run_near_zero_reference.R": "0608a3515d3fc895f3c73732aab66e08b9643c74172e64039d998460b6739c80",
+    "tests-validation/scripts/reference_runtime.R": "f23d12081005369a810261a3195e998720c7cbe5b1e4cacb3c8c41e6cc601c74",
+    "tests-validation/scripts/test_reference_runtime.R": "44f11ed74a689359a6f30f5765cec29ae9fff48eac06c4422f5279eac6dd5e2f",
+    "tests-validation/scripts/reference-environment.json": "20231408d8b4d2dc6b9bf808483e1a5038b06d6dafda943bd0582f50c5d8be1a"
+  },
+  "runtime_before_sha256": "09a826c285b5486e7ddd5fef23db536d5b04f74483eda04d7ba9b46e5f65f6e1",
+  "runtime_after_sha256": "09a826c285b5486e7ddd5fef23db536d5b04f74483eda04d7ba9b46e5f65f6e1",
+  "runtime_observation_equal_before_after": true,
+  "session_info_sha256": "646fbc014bc71298c6b4bb12828874f0605561b554c27d98272d1e92273f083b",
+  "canonical_retained_evidence_sha256": "f54a8d61d1b20530c556c8f14cd13c4d7ba5959e589f3ed05f41db8e36c930ee",
+  "status": "passed_bounded_canonical_guard_and_replay",
+  "rust_execution": "not_run",
+  "full_width_compatibility": "unaccepted_separate_gate",
+  "schema_version": 1,
+  "source_base": "11c603d61bf3ee581f8c0dffd83d0fec4ff3088a",
+  "publication_gates": {
+    "independent_review": "pending",
+    "strict_and_installed_hook": "pending_hosted_exact_candidate",
+    "owner_device": "not_run"
+  },
+  "logs": {
+    "runtime-red.log": "688ba663e0052d4570b00adf0316cfda85153238cdbbdbbaeff9bd56b1e961d1",
+    "runtime-green-corrected.log": "7669128e7a47748694cc01cc2be849a1a4be24b837a2fcf8a074e80a9a92c6fc",
+    "runtime-guard-v2.log": "7669128e7a47748694cc01cc2be849a1a4be24b837a2fcf8a074e80a9a92c6fc",
+    "canonical-oracle-guarded.log": "de52316d9a26e8838ddd6f88a5ec827f4129bc9926b10b38e58c117b1f3acb3c"
+  },
+  "limitations": [
+    "No Rust process executed for this increment in the authoring environment",
+    "All ten reference/roundtrip bytes match original source-owned canonical pins; session text and maps are separate evidence",
+    "Exact runtime identity is not complete symbol-provider, CPU-dispatch or hermetic-host proof",
+    "Atlas full-width R4.5.2/limma3.66.0 compatibility remains failed/unaccepted; fixed v1 bounds remain unchanged"
+  ],
+  "authoring_strict": {
+    "status": "fail",
+    "receipt_sha256": "73fdba5a28ed12f353100ae96c45e3f4ead5b153aba49cab4d94c2daa1bc6270",
+    "scope": "Actual final authoring candidate gate; unavailable native tools remain failures, not skipped or passed",
+    "check_status": {
+      "version-python": "pass",
+      "version-uv": "fail",
+      "version-rustc": "fail",
+      "version-cargo": "fail",
+      "version-coverage": "fail",
+      "version-audit": "fail",
+      "version-gitleaks": "fail",
+      "version-actionlint": "fail",
+      "whitespace": "pass",
+      "documents": "pass",
+      "python-lock": "pass",
+      "python-format": "pass",
+      "python-lint": "pass",
+      "python-types": "pass",
+      "harness-tests": "pass",
+      "python-coverage": "pass",
+      "python-advisories": "pass",
+      "workflows": "fail",
+      "format": "fail",
+      "clippy": "fail",
+      "debug-tests": "fail",
+      "release-tests": "fail",
+      "rustdoc": "fail",
+      "dependency-metadata": "fail",
+      "dependency-audit": "fail",
+      "coverage": "fail",
+      "rust-coverage-xml": "fail",
+      "patch-coverage": "fail",
+      "source-secrets": "fail",
+      "coverage-data": "fail"
+    }
+  }
+}

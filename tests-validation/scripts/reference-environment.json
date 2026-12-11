@@ -57,5 +57,22 @@
       "sha256": "8460dfd941d9f60e92516e5c4e3f8bb08e60983e7526f376a7c87969a8a2dbfb"
     }
   ],
-  "not_hermetic": "Shared host libraries are recorded in sessionInfo and runtime-linkage.txt; the recipe is bounded to Debian13amd64, not a platform-independent hermetic container."
+  "not_hermetic": "Shared host libraries are recorded in sessionInfo and runtime-linkage.txt; the recipe is bounded to Debian13amd64, not a platform-independent hermetic container.",
+  "canonical_runtime_guard": {
+    "scope": "canonical bounded named/near-zero reference identity; other runtimes are separate compatibility experiments",
+    "script": "tests-validation/scripts/reference_runtime.R",
+    "BLAS_basename": "libblas.so.3.12.1",
+    "BLAS_sha256": "2b3fdbf8e9daa85ce62e449b9738cad4c8b50ba220342f51501c9ade19670895",
+    "LAPACK_basename": "liblapack.so.3.12.1",
+    "LAPACK_sha256": "7efae004d2cafae3d37c7690bbf3c1ad9e4cd01db01c125755d2db74f7a565b1",
+    "LAPACK_reported_version": "3.12.0",
+    "required_observations": [
+      "actual library paths recorded by R resolve to these binary identities",
+      "both exact paths occur in Linux process mappings",
+      "LD_PRELOAD is empty",
+      "runtime observation unchanged before/after oracle fitting"
+    ],
+    "hash_basis": "conductor/evidence/canonical-blas-rounding-2026-12-10.json",
+    "limits": "Does not prove all resolved numerical symbol providers, CPU dispatch, host-library hermeticity, independent mathematical accuracy, cross-runtime equivalence or full-width Atlas acceptance."
+  }
 }

@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "review_id": "limma-runtime-contract-independent-review-2026-12-10",
+  "reviewed_on": "2026-12-10",
+  "timezone": "Australia/Brisbane",
+  "reviewer": "/root/acquisition",
+  "execution_mode": "Actual separate independent agent; no implementation edits",
+  "source_index_sha256": "e1fe1dad6033429a57ac35d4e9774d8e8f2cd366b2a9b4b5a69aae149eb9add2",
+  "source_base": "11c603d61bf3ee581f8c0dffd83d0fec4ff3088a",
+  "reviewed_files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "04552b439c51764b77f90114a2e2de14998914f135b6ad14c0c4fb09c16d9ba6",
+      "git_blob": "44e94052a2cbdb71a26ab92f02864cb0f2e5cc98"
+    },
+    {
+      "path": "conductor/evidence/canonical-runtime-guard-2026-12-10.json",
+      "sha256": "18443a26fd9077e39c0264aeafd5a5278667090b053329622ecf060dd3bd6621",
+      "git_blob": "77ea74a2bfd8f5c5ace60eaea41c4f416e7668ea"
+    },
+    {
+      "path": "conductor/tracks/lm02_consumer_20261122/plan.md",
+      "sha256": "d6b1ac75788a98147c4ec45a3fd9edbeedc5522ccd0bff5b81265b4d712b5bf5",
+      "git_blob": "b8a2539244d773e1cd19b8344b7f47828889d787"
+    },
+    {
+      "path": "docs/named-consumer-v1.md",
+      "sha256": "f9f4172c237eed54883c0ff5f7d30d0fccdf70fd43fc0bcde51446a66ba553e2",
+      "git_blob": "b5ddbf55df1f1e797d10e632ade6c22050efc142"
+    },
+    {
+      "path": "tests-validation/scripts/reference-environment.json",
+      "sha256": "20231408d8b4d2dc6b9bf808483e1a5038b06d6dafda943bd0582f50c5d8be1a",
+      "git_blob": "7923d85685bf012cd5b5016321144ee00f51ec70"
+    },
+    {
+      "path": "tests-validation/scripts/reference_runtime.R",
+      "sha256": "f23d12081005369a810261a3195e998720c7cbe5b1e4cacb3c8c41e6cc601c74",
+      "git_blob": "2b8245e173782a8e20974432d264d1f526f8c9e0"
+    },
+    {
+      "path": "tests-validation/scripts/run_near_zero_reference.R",
+      "sha256": "0608a3515d3fc895f3c73732aab66e08b9643c74172e64039d998460b6739c80",
+      "git_blob": "3da5985d0f364470b82aad28406f8741d467948d"
+    },
+    {
+      "path": "tests-validation/scripts/test_reference_runtime.R",
+      "sha256": "44f11ed74a689359a6f30f5765cec29ae9fff48eac06c4422f5279eac6dd5e2f",
+      "git_blob": "bb0b5e90650c4e2ad8ba02330b614c32f16add04"
+    }
+  ],
+  "scope": "Source-owned canonical runtime guard, existing bounded oracle wiring, failure preservation and numerical contract wording. No numerical core acceptance.",
+  "findings": [
+    {
+      "id": "LRC-01",
+      "status": "accepted",
+      "claim": "Canonical runtime identity is bounded and explicit",
+      "observation": "Actual R/limma/statmod versions, SHA256 of both R-reported numerical libraries, exact expected basenames, Linux mapped paths and empty LD_PRELOAD are validated. The expected hashes match the original canonical evidence. The guard records observations before acceptance and repeats them after fitting. No claim of complete symbol resolution, CPU dispatch or host hermeticity is made."
+    },
+    {
+      "id": "LRC-02",
+      "status": "accepted",
+      "claim": "Existing mathematical/reference outputs remain unchanged",
+      "observation": "All ten actual fresh numerical and input-roundtrip files were independently rehashed and match the original retained canonical R_reference pins. All four recorded logs and before/after observation hashes match. Both observed library files were independently rehashed. The staged eight-file inventory contains no Rust source, Cargo, numerical fixture, comparison tolerance or reference-value modification."
+    },
+    {
+      "id": "LRC-03",
+      "status": "accepted_with_receiving_gate",
+      "claim": "Workflow scope and actual numerical result remain distinct",
+      "observation": "The additional oracle route is limited to an explicitly owned branch and repository ID, immutable Debian image and existing pinned numerical package recipe, with public synthetic inputs and read-only script/fixture mounts. Always-retained artifacts preserve failures. The comparator deliberately emits a report even for a failed comparison; final acceptance therefore requires actual comparison JSON inspection, not job success alone. The implementation owner has explicitly accepted that receiving requirement."
+    },
+    {
+      "id": "LRC-04",
+      "status": "accepted",
+      "claim": "Parity, compatibility and mathematical accuracy are separate",
+      "observation": "The unchanged relative-only t criterion has no absolute floor; exact-zero references require zero. The contract preserves the failed/unaccepted full-width R4.5.2/limma3.66.0 compatibility challenge, original failure counts and independent exact-rational diagnosis. It introduces no tolerance relaxation or replacement accuracy criterion and does not block the separately qualified R scientific route."
+    },
+    {
+      "id": "LRC-05",
+      "status": "accepted_bounded_execution",
+      "claim": "Independent actual guard replay",
+      "observation": "The reviewer executed the candidate guard harness in the existing qualified canonical R runtime with a fresh reviewer-owned output directory. The real runtime observation and all nine explicitly simulated altered-observation controls passed; exit0. No installation, Rust process, fresh oracle rerun, restricted input or scientific inference was performed by this reviewer."
+    }
+  ],
+  "actual_execution": {
+    "command_shape": [
+      "R_LIBS_USER=<existing-canonical-library>",
+      "LC_ALL=C",
+      "TZ=UTC",
+      "<qualified-canonical-R>",
+      "--vanilla",
+      "--slave",
+      "--file=tests-validation/scripts/test_reference_runtime.R",
+      "--args",
+      "tests-validation/scripts",
+      "<fresh-reviewer-owned-output>"
+    ],
+    "exit_code": 0,
+    "tool_observed_wall_seconds": 0.677778636,
+    "canonical_observation_count": 1,
+    "simulated_negative_controls_rejected": 9,
+    "observation_sha256": "09a826c285b5486e7ddd5fef23db536d5b04f74483eda04d7ba9b46e5f65f6e1"
+  },
+  "independent_output_pin_receipt_sha256": "04bc283d47a746c9ca9708ac059ced094e20370cf61454bd38b62131d1ab0f30",
+  "adversarial_review": {
+    "strongest_alternative": "Matching bounded canonical artifacts can coexist with failed cross-runtime compatibility, incomplete symbol/CPU identity and unqualified full-width production behavior.",
+    "attempted_falsification": [
+      "Executed the nine changed-runtime negative controls with the exact candidate source.",
+      "Rehashed fresh outputs against original retained canonical identities rather than only the new receipt.",
+      "Inspected the workflow and comparator exit semantics; retained the requirement to inspect the actual canonical comparison report."
+    ],
+    "outcome": "No blocking defect found within this increment; scientific and broader numerical gates remain separate."
+  },
+  "decision": "accept_bounded_source_and_contract_increment_pending_actual_current_candidate_hosted_receiving",
+  "required_remaining_gates": [
+    "Current-candidate full Strict and actual installed native-hook replay on exact receiving base",
+    "Actual scoped hosted canonical runtime observations and complete comparator JSON received and inspected",
+    "Ordinary protected source-repository integration and exact receiving-main verification"
+  ],
+  "limitations": [
+    "The actual authoring Strict missing-tool failures remain failed evidence.",
+    "This independent review did not run Rust or a new oracle calculation; it rehashed the author-executed fresh oracle outputs and independently executed the runtime guard.",
+    "No full-width compatibility, production exchange, owner-device qualification or scientific admission is accepted."
+  ],
+  "scientific_admission": false,
+  "rust_full_width_accepted": false,
+  "tolerances_changed": false
+}
