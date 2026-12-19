@@ -111,6 +111,8 @@ jobs:
           set -euo pipefail
           printf 'PERFORMANCE_TOOLS=%s/limma-performance-producer\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'PERFORMANCE_PYTHON=%s/limma-performance-python\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          performance_rustup_dir="$(mktemp -d "$RUNNER_TEMP/limma-performance-rustup.XXXXXX")"
+          printf 'RUSTUP_HOME=%s\n' "$performance_rustup_dir" >> "$GITHUB_ENV"
       - name: Verify the received shared runtime before installation
         run: python scripts/performance_canary.py download --tools "$PERFORMANCE_TOOLS"
       - name: Install the isolated hash-locked schema dependency
