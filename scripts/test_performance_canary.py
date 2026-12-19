@@ -955,6 +955,9 @@ class WindowTests(unittest.TestCase):
                 folder = observed / f"run-{key}"
                 folder.mkdir()
                 p.write(folder / "cohort.json", cohort)
+                p.write(folder / "provider-jobs.json", {})
+                p.write(folder / "provider-jobs.raw.json", {"total_count": 0, "jobs": []})
+                (folder / "download-exit.txt").write_bytes(b"0\n")
             output = root / "assessment"
             output.mkdir()
             with (
@@ -982,6 +985,70 @@ class WindowTests(unittest.TestCase):
             with patch.object(p, "window_inventory") as fetch:
                 self.assertEqual(p.window_operation("window-inventory", root, None), 0)
                 fetch.assert_called_once_with(root)
+
+    def test_failed_or_incomplete_download_cannot_count_a_parseable_cohort(self) -> None:
+        cases: tuple[tuple[str, bytes | None], ...] = (
+            ("download-exit.txt", None),
+            ("download-exit.txt", b"1\n"),
+            ("download-exit.txt", b"0\n1\n"),
+            ("download-exit.txt", b""),
+            ("provider-jobs.json", None),
+            ("provider-jobs.json", b"invalid"),
+            ("provider-jobs.raw.json", None),
+            ("provider-jobs.raw.json", b"[]"),
+        )
+        for member, replacement in cases:
+            with self.subTest(member=member, replacement=replacement):
+                inventory, cohorts = window_fixture()
+                with tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    observed = root / "history"
+                    observed.mkdir()
+                    p.write(observed / "provider-runs.json", inventory)
+                    for key, cohort in cohorts.items():
+                        folder = observed / f"run-{key}"
+                        folder.mkdir()
+                        p.write(folder / "cohort.json", cohort)
+                        p.write(folder / "provider-jobs.json", {})
+                        p.write(folder / "provider-jobs.raw.json", {"total_count": 0, "jobs": []})
+                        (folder / "download-exit.txt").write_bytes(b"0\n")
+                    target = observed / "run-1000" / member
+                    if replacement is None:
+                        target.unlink()
+                    else:
+                        target.write_bytes(replacement)
+                    cohort_path = observed / "run-1000/cohort.json"
+                    original = cohort_path.read_bytes()
+                    output = root / "assessment"
+                    output.mkdir()
+                    with (
+                        patch.dict(
+                            os.environ, {**HOSTED, "GITHUB_EVENT_NAME": "schedule"}, clear=True
+                        ),
+                        patch.object(p, "datetime") as clock,
+                    ):
+                        clock.now.return_value = p.WINDOW_END
+                        clock.strptime.side_effect = datetime.strptime
+                        self.assertEqual(p.window_operation("assess-window", output, observed), 1)
+                    result = p.load(output / "window-assessment.json")
+                    self.assertEqual(result["status"], "held")
+                    self.assertEqual(len(result["observations"]), 14)
+                    self.assertEqual(len(result["qualified_distinct_days"]), 13)
+                    self.assertNotIn("2026-12-20", result["qualified_distinct_days"])
+                    self.assertEqual(result["source_anchor_run_id"], "1000")
+                    reason = (
+                        "cohort_download_failed_or_unrecorded"
+                        if member == "download-exit.txt"
+                        else "incomplete_or_invalid_cohort_artifact"
+                    )
+                    self.assertIn(reason, result["observations"][0]["holds"])
+                    self.assertNotIn(
+                        "initial_scheduled_source_closure_unavailable", result["holds"]
+                    )
+                    self.assertEqual(cohort_path.read_bytes(), original)
+                    self.assertEqual(result["identity"], IDENTITY)
+                    self.assertEqual(result["event"], "schedule")
+                    self.assertFalse(result["durable_retention_verified"])
 
     def test_admission_outputs_assessment_even_without_a_received_producer_pin(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

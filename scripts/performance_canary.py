@@ -986,7 +986,12 @@ def cohort_holds(cohort: dict[str, Any]) -> list[str]:
     return sorted(holds)
 
 
-def assess_window(inventory: Any, cohorts: dict[str, Any], now: datetime) -> dict[str, Any]:
+def assess_window(
+    inventory: Any,
+    cohorts: dict[str, Any],
+    now: datetime,
+    history_holds: dict[str, list[str]] | None = None,
+) -> dict[str, Any]:
     """A retrospective assessment cannot manufacture elapsed time or omit failed days."""
     if now.tzinfo is None or now.utcoffset() != timedelta(0):
         raise ValueError("window_clock_must_be_utc")
@@ -1022,7 +1027,7 @@ def assess_window(inventory: Any, cohorts: dict[str, Any], now: datetime) -> dic
     for run in runs:
         day = utc_timestamp(run["created_at"]).date().isoformat()
         observed_days.setdefault(day, []).append(run["id"])
-        holds: set[str] = set()
+        holds = set((history_holds or {}).get(str(run["id"]), []))
         if run.get("status") != "completed" or run.get("conclusion") != "success":
             holds.add("provider_run_failed_missing_or_incomplete")
         if run["run_attempt"] != 1:
@@ -1160,14 +1165,27 @@ def window_operation(operation: str, output: Path, input_directory: Path | None)
         raise ValueError("window_input_required")
     inventory = load(input_directory / "provider-runs.json")
     cohorts: dict[str, Any] = {}
+    history_holds: dict[str, list[str]] = {}
     for run in window_runs(inventory):
-        path = input_directory / f"run-{run['id']}" / "cohort.json"
-        if path.is_file():
+        run_id = str(run["id"])
+        folder = input_directory / f"run-{run_id}"
+        holds: set[str] = set()
+        try:
+            if read_bytes(folder / "download-exit.txt", 16) != b"0\n":
+                holds.add("cohort_download_failed_or_unrecorded")
+        except (OSError, ValueError):
+            holds.add("cohort_download_failed_or_unrecorded")
+        for name in ("cohort.json", "provider-jobs.json", "provider-jobs.raw.json"):
             try:
-                cohorts[str(run["id"])] = load(path)
+                value = load(folder / name)
+                if type(value) is not dict:
+                    raise ValueError("invalid_cohort_history_object")
+                if name == "cohort.json":
+                    cohorts[run_id] = cast(dict[str, Any], value)
             except (OSError, ValueError):
-                cohorts[str(run["id"])] = None
-    report = assess_window(inventory, cohorts, now)
+                holds.add("incomplete_or_invalid_cohort_artifact")
+        history_holds[run_id] = sorted(holds)
+    report = assess_window(inventory, cohorts, now, history_holds)
     report["identity"] = hosted_identity()
     report["event"] = os.environ.get("GITHUB_EVENT_NAME", "unknown")
     write(output / "window-assessment.json", report)
