@@ -201,6 +201,189 @@ jobs:
           path: artifacts/verification/ci/
           if-no-files-found: error
           retention-days: 14
+  packaged-consumer:
+    name: Packaged named consumer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out the exact package source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Set up qualified verification Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.15.2'
+      - name: Isolate the package builds and pinned compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_builds="$(mktemp -d "$RUNNER_TEMP/limma-package-builds.XXXXXX")"
+          package_rustup="$(mktemp -d "$RUNNER_TEMP/limma-package-rustup.XXXXXX")"
+          printf 'PACKAGE_BUILDS=%s\nRUSTUP_HOME=%s\n' "$package_builds" "$package_rustup" >> "$GITHUB_ENV"
+          mkdir -p artifacts/package-qualification
+      - name: Install the declared compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.95.0 --profile minimal 2>&1 | tee artifacts/package-qualification/toolchain-install.log
+      - name: Reconstruct twice and receive the complete named exports
+        id: package-replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/artifacts/package-qualification"
+          trap 'package_exit=$?; printf "%s\n" "$package_exit" > "$out/exit-code.txt"' EXIT
+          unset MD_GOLDEN_CORPUS_DIR LIMMA_FRESH_REFERENCE_DIR
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain=v1)"
+          git rev-parse HEAD > "$out/source-revision.txt"
+          git rev-parse 'HEAD^{tree}' > "$out/source-tree.txt"
+          git ls-files --stage > "$out/source-index.txt"
+          git ls-files -z -- . ':(exclude).agents/plugins/conductor' | xargs -0 sha256sum > "$out/source.sha256"
+          rustc +1.95.0 -Vv > "$out/rustc.txt"
+          cargo +1.95.0 -V > "$out/cargo.txt"
+          python --version > "$out/python.txt"
+          printf '%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_EVENT_NAME" > "$out/provider-attempt.txt"
+          printenv ImageOS ImageVersion > "$out/runner-image.txt"
+          uname -a > "$out/kernel.txt"
+          printf '%s\n' first second > "$out/expected-package-builds.txt"
+          cargo +1.95.0 fetch --locked 2>&1 | tee "$out/dependency-fetch.log"
+          for build in first second; do
+            target="$PACKAGE_BUILDS/$build"
+            test ! -e "$target"
+            CARGO_TARGET_DIR="$target" cargo +1.95.0 package --frozen 2>&1 | tee "$out/$build-package.log"
+            package="$target/package/limma-core-0.1.0"
+            cp "$package.crate" "$out/$build.crate"
+            sha256sum "$out/$build.crate" >> "$out/package-archives.sha256"
+            python - "$out/$build.crate" > "$out/$build-members.sha256" <<'PYTHON'
+          import hashlib
+          import json
+          import os
+          import sys
+          import tarfile
+          from pathlib import Path, PurePosixPath
+
+          root = Path(os.environ["GITHUB_WORKSPACE"])
+          tracked = set()
+          for line in Path(sys.argv[1]).with_name("source-index.txt").read_text().splitlines():
+              index, path = line.split("\t", 1)
+              mode, blob, stage = index.split()
+              if stage != "0":
+                  raise SystemExit("Unmerged source index")
+              if mode in {"100644", "100755"}:
+                  tracked.add(path)
+              elif (mode, path) != ("160000", ".agents/plugins/conductor"):
+                  raise SystemExit("Unexpected nonregular source index entry")
+          seen, covered = set(), set()
+          prefix = "limma-core-0.1.0/"
+          total_bytes = 0
+          with tarfile.open(sys.argv[1], "r:gz") as archive:
+              source = archive.extractfile("limma-core-0.1.0/.cargo_vcs_info.json")
+              if source is None:
+                  raise SystemExit("Package source identity is unavailable")
+              with source:
+                  vcs = json.load(source)
+              if (vcs["git"]["sha1"] != os.environ["GITHUB_SHA"]
+                  or vcs["git"].get("dirty", False) or vcs.get("path_in_vcs") != ""):
+                  raise SystemExit("Package source identity does not match the clean checkout")
+              for member in archive:
+                  if not member.isfile() or not member.name.startswith(prefix):
+                      raise SystemExit("Nonregular member or unexpected package root")
+                  relative = member.name[len(prefix):]
+                  path = PurePosixPath(relative)
+                  if (not relative or path.is_absolute() or ".." in path.parts
+                      or str(path) != relative or relative in seen):
+                      raise SystemExit("Noncanonical or duplicate package member")
+                  seen.add(relative)
+                  total_bytes += member.size
+                  if total_bytes > 64 * 1024 * 1024 or len(seen) > 4096:
+                      raise SystemExit("Package exceeds qualification byte/member budget")
+                  stream = archive.extractfile(member)
+                  if stream is None:
+                      raise SystemExit("Missing package member")
+                  with stream:
+                      digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                  print(digest, member.size, member.name)
+                  if relative not in {".cargo_vcs_info.json", "Cargo.toml"}:
+                      source_name = "Cargo.toml" if relative == "Cargo.toml.orig" else relative
+                      source_path = root / source_name
+                      if (source_name not in tracked or source_name in covered
+                          or source_path.is_symlink() or not source_path.is_file()):
+                          raise SystemExit("Untracked, repeated or linked package source")
+                      with source_path.open("rb") as source:
+                          if digest != hashlib.file_digest(source, "sha256").hexdigest():
+                              raise SystemExit("Package/source byte mismatch: " + relative)
+                      covered.add(source_name)
+              if covered != tracked or not {".cargo_vcs_info.json", "Cargo.toml"} <= seen:
+                  raise SystemExit("Incomplete package/source closure")
+          Path(sys.argv[1]).with_suffix(".source-binding.json").write_text(json.dumps({
+              "tracked_regular_files": len(tracked), "matched_source_files": len(covered),
+              "package_members": len(seen), "expanded_bytes": total_bytes,
+              "generated_exceptions": [".cargo_vcs_info.json", "Cargo.toml"],
+              "manifest_original_matches_source": True,
+              "status": "source_bytes_verified",
+              "scientific_admission": False,
+          }, indent=2) + "\n")
+          PYTHON
+            CARGO_TARGET_DIR="$target" cargo +1.95.0 test \
+              --manifest-path "$package/Cargo.toml" --frozen --release --test named_consumer \
+              named_results_preserve_full_reference_universe_and_scaled_uncertainty \
+              -- --exact --nocapture 2>&1 | tee "$out/$build-reference.log"
+            grep -F 'test result: ok. 1 passed; 0 failed;' "$out/$build-reference.log"
+            CARGO_TARGET_DIR="$target" cargo +1.95.0 build \
+              --manifest-path "$package/Cargo.toml" --frozen --release --example export_named \
+              2>&1 | tee "$out/$build-export-build.log"
+            for case in complete missing; do
+              "$target/release/examples/export_named" \
+                "$package/tests-validation/fresh-reference/$case" "$out/$build-$case" log2_expression \
+                2>&1 | tee "$out/$build-$case-export.log"
+            done
+          done
+          cmp "$out/first.crate" "$out/second.crate" 2>&1 | tee "$out/archive-comparison.log"
+          cmp "$out/first-members.sha256" "$out/second-members.sha256" 2>&1 | tee "$out/inventory-comparison.log"
+          CARGO_TARGET_DIR="$PACKAGE_BUILDS/source" cargo +1.95.0 build --frozen --release --example export_named \
+            2>&1 | tee "$out/source-export-build.log"
+          for case in complete missing; do
+            "$PACKAGE_BUILDS/source/release/examples/export_named" \
+              "$GITHUB_WORKSPACE/tests-validation/fresh-reference/$case" "$out/source-$case" log2_expression \
+              2>&1 | tee "$out/source-$case-export.log"
+            for build in first second; do
+              for member in estimates.csv metadata.json; do
+                cmp "$out/source-$case/$member" "$out/$build-$case/$member" \
+                  2>&1 | tee -a "$out/export-comparison.log"
+                printf '%s\t%s\t%s\tidentical\n' "$build" "$case" "$member" >> "$out/export-comparisons.tsv"
+              done
+            done
+          done
+          sha256sum "$out"/*-complete/*.csv "$out"/*-complete/*.json \
+            "$out"/*-missing/*.csv "$out"/*-missing/*.json > "$out/exports.sha256"
+          sha256sum --check "$out/source.sha256" > "$out/source-stability.log"
+          test -z "$(git status --porcelain=v1)"
+          printf '%s\n' 'Two identical source packages; both independent-reference replays and all eight complete-export comparisons passed.' \
+            'No fresh R execution, registry publication, binary reproducibility, dependency update, rollback, performance or scientific admission is established.' \
+            > "$out/qualification.txt"
+      - name: Record the observed package gate outcome
+        if: always()
+        env:
+          PACKAGE_REPLAY_OUTCOME: ${{ steps.package-replay.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/package-qualification
+          printf '%s\n' "$PACKAGE_REPLAY_OUTCOME" > artifacts/package-qualification/step-outcome.txt
+      - name: Retain package inputs, outputs and failed attempts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: limma-packaged-consumer-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/package-qualification/
+          if-no-files-found: warn
+          retention-days: 30
   dependency-review:
     # GitHub's dependency-diff API returns 403 for forks. The strict job still
     # audits Cargo.lock and the installed locked Python developer environment.
