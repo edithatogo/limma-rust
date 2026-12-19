@@ -115,3 +115,223 @@ then a fresh oracle process. Both commands exited zero. All ten numerical and
 input-roundtrip files match the original retained canonical SHA256 pins exactly;
 the accepted runtime observation is identical before and after fitting. This is
 fresh R evidence and does not imply a fresh Rust comparison or full-width pass.
+
+### 19 December — inherited performance harness and fixed runner cohort
+
+This bounded LM02 continuation makes `limma-core` the second independently
+owned consumer of repository-standards F04's existing collector, paired
+evaluator and authoritative research-envelope verifier. The producer pin,
+verified script/schema/dependency bytes, frozen oracle recipe and protocol
+live in [performance-harness.json](../../performance-harness.json). No new
+core dependency, statistical implementation, tolerance or reference value is
+introduced. Package naming remains `limma-core` / `limma_core`; the
+`benchmark_named` example follows the existing Rust example convention.
+
+The workload uses the existing `fit_named_contrasts` API with the independently
+generated R 4.5.0 / limma 3.68.5 synthetic `complete` and `missing` corpora:
+96 features, 12 samples, two contrasts and the entire named output family.
+Each hosted block first replays the exact existing named-reference test with
+unchanged field-specific bounds. Twenty-six recipe, comparator and fixture
+files are bound by immutable Git blobs from the source revision in the pin.
+The new example fits the complete family 64 times per command, retains all
+192 output rows and every numerical field, and black-boxes each fit. The
+preceding independent-reference test qualifies the core; the example tests
+verify lossless output transport and non-estimable-row retention. The byte
+oracle is the qualified Rust output, not a claim of byte-identical R formatting
+or a fresh R process.
+
+The [performance workflow](../../../.github/workflows/performance-qualification.yml)
+assigns exactly six distinct standard hosted jobs, at most three concurrently,
+with balanced first-arm order and no early stopping. Each job owns one block
+per comparison; three measured repetitions and one warmup per arm remain one
+pair. Complete and missing inputs, A/A, a declared 100 ms slowdown,
+wrong-output and skipped-work controls are separate frozen comparisons.
+Every command has a two-second deadline and 64 KiB stdout limit. The eight
+comparison blocks reserve at most 128 seconds of timed child deadlines per
+job, plus two bounded byte-oracle preflights and the existing reference check.
+Each ordinary cohort retains the ceiling of six 15-minute jobs plus a 10-minute
+receiving job. The prospective bounded schedule below adds an admission guard;
+there is no paid runner, new secret or performance gate promotion.
+
+The receiving job downloads only that workflow run attempt's block artifacts.
+It re-executes the authoritative schema and local-artifact verification,
+checks exact source/recipe/protocol/attempt/role inventories, and rejects
+wrong, stale, altered or partial records. GitHub's actual run-attempt jobs
+response is retained and must show six distinct completed job and runner IDs
+matching the declared assignments. This observes separate hosted allocations;
+it does not attest independence of the underlying physical machines.
+Actual CPU/model/flags/microcode, architecture, kernel, runner-image version,
+compiler, binary and shared-library identities remain separate runtime strata.
+The existing evaluator still requires the predeclared six comparable usable
+pairs. Split hardware, noise, failed output or insufficient blocks stay
+inconclusive; no repetitions or failed jobs are silently promoted or removed.
+
+Raw observations, full stdout artifacts, frozen plans, local verification
+reports, source/runtime closures, independent-reference logs and provider
+assignments are retained in immutable Actions artifacts named
+`limma-performance-block-N-RUN-ATTEMPT` and
+`limma-performance-cohort-RUN-ATTEMPT`. Thirty-day Actions retention is
+temporary. Durable evidence must use Rare Venomics' existing trusted publisher
+with immutable receiving/read-back receipts; this consumer adds no publisher,
+credential or duplicate upload route.
+
+Acceptance remains pending until the central verifier extension is received,
+this consumer pin names that accepted revision, and the final combined LM
+candidate passes actual installed-native-hook replay, full Strict,
+independent review, the real six-job cohort and receiving-main validation.
+The tests include changed/missing pins and recipe bytes, duplicate/nonfinite
+JSON, unexpected paths, stale source/attempt identities, missing block
+artifacts, partial envelope inventories, distinct hardware strata, actual
+control failures and retained failed attempts. These checks qualify the
+consumer boundary only. A/A and injected controls cannot establish speedup,
+fresh canonical R parity, full-width numerical or masking acceptance,
+production use, actual owner-device qualification, or LM03 scientific
+admission. All earlier failure records and method-specific holds above remain.
+
+
+### 19 December — prospective observation window and bounded collection
+
+Status: implementation prepared; no future observation, completed window,
+sustained maturity or durable publisher receipt is claimed. The central
+producer pin remains owned by the integrator and must name its actually
+received immutable revision before the measured cohort can succeed.
+
+The existing six-block lane has one predeclared observation window:
+**20 December 2026 00:00 UTC through 3 January 2027 00:00 UTC, end exclusive**.
+It schedules one cohort daily at **03:17 UTC / 13:17 Australia/Brisbane**, on
+20–31 December and 1–2 January: at most fourteen scheduled cohorts. At least
+ten independently dated, qualified daily observations are necessary, and the
+full fourteen-day calendar window must actually elapse. Ten runs today, ten
+iterations in one job, a later rerun, or an earlier successful subset cannot
+satisfy that condition.
+
+The source-owned window policy is separate from the existing immutable
+measurement protocol. No timing calculation, sign test, statistical threshold,
+fixture, numeric tolerance or producer pin changes. Every daily cohort still
+contains the same six provider-assigned blocks and all eight predeclared
+complete/missing × normal/slowdown/wrong-output/skipped-work comparisons.
+
+#### Admission and source identity
+
+A three-minute standard hosted admission job records the full bounded provider
+run inventory and the current run/attempt/source identity. For scheduled work,
+only the earliest original attempt assigned to a UTC date can launch its six
+blocks. Same-day duplicates, delayed work assigned to another date and
+scheduled reruns are held. The code denies scheduled measurement outside the
+fixed start/end timestamps regardless of the cron calendar. Ordinary PR,
+push and explicit-dispatch qualifications remain enabled indefinitely and
+separate from maturity days.
+
+The maturity source anchor is the earliest provider-assigned scheduled run
+inside the window, **including a failed run**. A missing initial artifact
+does not select a later successful source as a replacement. The report binds
+the actual source revision, producer-pin digest, measurement-protocol digest,
+frozen-oracle closure and source closure. CPU/runtime context hashes remain
+separate exactly as in the existing collector. Source, producer, protocol,
+oracle or runtime drift holds the observation window; it never silently resets
+the start date, pools hardware strata or manufactures a new baseline.
+
+#### Assessment and failure accounting
+
+The existing helper now has three operational subcommands in addition to
+download/collect/aggregate:
+
+    python scripts/performance_canary.py admit --output ADMISSION_DIRECTORY
+    python scripts/performance_canary.py window-inventory --output HISTORY_DIRECTORY
+    python scripts/performance_canary.py assess-window \
+      --input HISTORY_DIRECTORY --output ASSESSMENT_DIRECTORY
+
+The first two use the existing job token only for the owned repository's
+bounded GitHub run inventory. The final command reads the retained inventory
+and original cohort artifacts; it does not rerun a workload or implement
+another timing/statistics engine. Its input layout is provider-runs.json and
+run-RUN_ID/cohort.json for each provider observation.
+
+The assessment retains all expected dates and every observed run/attempt. A
+missing trigger, missing/expired artifact, failed/incomplete provider run,
+changed six-block family, noisy/instrumented block, split hardware cohort,
+wrong control outcome, incompatible receipt, source/runtime drift or repeated
+day remains an explicit hold. Dates with unresolved holds do not count toward
+the minimum ten, and unresolved missing/failure/drift/noise evidence still
+prevents a completed-window disposition even if ten other dates qualify.
+Nothing is dropped to meet the minimum.
+
+A normal control requires the existing evaluator's full six-pair
+within-budget signal; the declared slowdown requires its regression signal.
+Wrong-output and skipped-work controls must retain all six rejected pairs
+with the expected stdout-oracle mismatch. Additional spread/instrumentation
+or incomplete-execution rejection is held. These are checks of the inherited
+control dispositions, not new inference or a claim of useful optimization.
+
+The resulting window-assessment.json records elapsed/pending/missing dates,
+same-day repetitions, per-observation reasons, immutable closure drift,
+qualified distinct days and the source anchor. The hosted CLI also records
+its actual provider run, attempt, source revision and triggering event for
+independent preservation checks. Even a completed observation
+window keeps speedup, scientific admission, frontier certification,
+acceptance authority and durable retention false. Existing LM01, canonical
+runtime, full-width numerical and LM03 scientific holds remain independent.
+
+#### End of collection, budget and rollback
+
+GitHub cron has no year field, so calendar-limited entries are combined with
+the fixed year-aware runtime gate. An assessment-only invocation at 03:17 UTC
+on 3 January 2027 launches no measurement blocks. Its read-only maintenance
+job fetches the finite window inventory and original cohort artifacts and
+assesses the completed interval, including held or failed evidence. The
+assessment is admitted only on that UTC date. A delayed event after the date
+cannot reopen the measurement window or repeat annual artifact collection.
+
+The workflow remains enabled for PR, push and explicit-dispatch qualification.
+No job disables a workflow, writes repository code or requires Actions-write
+permission. The existing ephemeral job token has read-only access to provider
+runs and artifacts. There is no new secret, service, notification, issue,
+publisher or branch-writing route.
+
+The two cron patterns cover only 20–31 December and 1–3 January. After this
+window, their future annual invocations perform the small admission check and
+skip all measurement blocks, aggregation and final artifact collection. An
+ordinary reviewed change must remove those expired calendar entries or
+predeclare and receive a new prospective window. The workflow cannot extend
+or reset its own window.
+
+The maximum scheduled measurement work is fourteen cohorts × six
+15-minute block ceilings plus fourteen 10-minute aggregation ceilings.
+Admission is bounded to three minutes per scheduled event, with one
+10-minute final assessment job during the declared terminal date. Standard
+public GitHub-hosted runners and the existing concurrency limit are retained.
+Provider scheduling can be delayed or dropped; the date guard prevents late
+measurement, missing observations remain held, and a missing final assessment
+is not claimed complete. See the official
+[schedule semantics](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+
+Rollback is to stop this observation window, retain its failed and superseded
+attempts, and restore the last received producer pin through reviewed Strict,
+installed-native-hook and receiving checks. Altered source, runtime or method
+requires a newly declared prospective window; the old evidence is never
+relabelled or discarded.
+
+All four small harness artifact classes request **thirty days of temporary
+Actions retention**. This leaves sixteen calendar days beyond the declared
+fourteen-day observation interval, avoiding expiry of the first cohort during
+the final assessment. The source-owned window policy records this requested
+retention. Previously produced artifacts keep their original provider expiry;
+this change does not retrospectively extend them.
+
+Delayed final assessment still requires every original cohort artifact.
+Losing the earliest one cannot select a later source anchor or count the
+remaining days as a completed window. Expired or unavailable artifacts retain
+explicit holds. Thirty days is temporary provider storage, not durable
+preservation. Durable retention remains unverified until the existing trusted
+publisher receives the exact source-bound artifacts and returns immutable
+read-back receipts, including the terminal assessment's own files.
+
+Meaningful tests cover elapsed-time boundaries, a full fourteen-day case,
+ten-days-only and same-day replay failures, missing dates/blocks/artifacts,
+failed/rerun provider records, delayed assessment with a lost first artifact,
+source/runtime/producer/oracle drift, noisy and wrong controls, provider
+inventory bounds, finite scheduled admission and artifact loading failures.
+Actual hosted Ruff/Pyright/coverage, full Strict,
+installed-native-hook replay, six-block collection and receiving-main remain
+required on the integrated candidate. These tests do not substitute invented
+timestamps for observed elapsed maturity.

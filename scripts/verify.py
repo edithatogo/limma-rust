@@ -194,7 +194,7 @@ def main() -> int:
         ("whitespace", ["git", "diff", "--check", "HEAD"]),
         ("documents", [sys.executable, str(Path(__file__).resolve()), "--documents-only"]),
         ("python-lock", ["uv", "lock", "--check"]),
-        ("python-format", ["uv", "run", "--locked", "ruff", "format", "--check", "."]),
+        ("python-format", ["uv", "run", "--locked", "ruff", "format", "--diff", "."]),
         ("python-lint", ["uv", "run", "--locked", "ruff", "check", "."]),
         ("python-types", ["uv", "run", "--locked", "pyright"]),
         (
