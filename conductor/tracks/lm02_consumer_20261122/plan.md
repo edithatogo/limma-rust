@@ -115,3 +115,74 @@ then a fresh oracle process. Both commands exited zero. All ten numerical and
 input-roundtrip files match the original retained canonical SHA256 pins exactly;
 the accepted runtime observation is identical before and after fitting. This is
 fresh R evidence and does not imply a fresh Rust comparison or full-width pass.
+
+### 19 December — inherited performance harness and fixed runner cohort
+
+This bounded LM02 continuation makes `limma-core` the second independently
+owned consumer of repository-standards F04's existing collector, paired
+evaluator and authoritative research-envelope verifier. The producer pin,
+verified script/schema/dependency bytes, frozen oracle recipe and protocol
+live in [performance-harness.json](../../performance-harness.json). No new
+core dependency, statistical implementation, tolerance or reference value is
+introduced. Package naming remains `limma-core` / `limma_core`; the
+`benchmark_named` example follows the existing Rust example convention.
+
+The workload uses the existing `fit_named_contrasts` API with the independently
+generated R 4.5.0 / limma 3.68.5 synthetic `complete` and `missing` corpora:
+96 features, 12 samples, two contrasts and the entire named output family.
+Each hosted block first replays the exact existing named-reference test with
+unchanged field-specific bounds. Twenty-six recipe, comparator and fixture
+files are bound by immutable Git blobs from the source revision in the pin.
+The new example fits the complete family 64 times per command, retains all
+192 output rows and every numerical field, and black-boxes each fit. The
+preceding independent-reference test qualifies the core; the example tests
+verify lossless output transport and non-estimable-row retention. The byte
+oracle is the qualified Rust output, not a claim of byte-identical R formatting
+or a fresh R process.
+
+The [performance workflow](../../../.github/workflows/performance-qualification.yml)
+assigns exactly six distinct standard hosted jobs, at most three concurrently,
+with balanced first-arm order and no early stopping. Each job owns one block
+per comparison; three measured repetitions and one warmup per arm remain one
+pair. Complete and missing inputs, A/A, a declared 100 ms slowdown,
+wrong-output and skipped-work controls are separate frozen comparisons.
+Every command has a two-second deadline and 64 KiB stdout limit. The eight
+comparison blocks reserve at most 128 seconds of timed child deadlines per
+job, plus two bounded byte-oracle preflights and the existing reference check.
+The total workflow ceiling is six 15-minute jobs plus a 10-minute receiving job;
+there is no schedule, paid runner, new secret or performance gate promotion.
+
+The receiving job downloads only that workflow run attempt's block artifacts.
+It re-executes the authoritative schema and local-artifact verification,
+checks exact source/recipe/protocol/attempt/role inventories, and rejects
+wrong, stale, altered or partial records. GitHub's actual run-attempt jobs
+response is retained and must show six distinct completed job and runner IDs
+matching the declared assignments. This observes separate hosted allocations;
+it does not attest independence of the underlying physical machines.
+Actual CPU/model/flags/microcode, architecture, kernel, runner-image version,
+compiler, binary and shared-library identities remain separate runtime strata.
+The existing evaluator still requires the predeclared six comparable usable
+pairs. Split hardware, noise, failed output or insufficient blocks stay
+inconclusive; no repetitions or failed jobs are silently promoted or removed.
+
+Raw observations, full stdout artifacts, frozen plans, local verification
+reports, source/runtime closures, independent-reference logs and provider
+assignments are retained in immutable Actions artifacts named
+`limma-performance-block-N-RUN-ATTEMPT` and
+`limma-performance-cohort-RUN-ATTEMPT`. Fourteen-day Actions retention is
+temporary. Durable evidence must use Rare Venomics' existing trusted publisher
+with immutable receiving/read-back receipts; this consumer adds no publisher,
+credential or duplicate upload route.
+
+Acceptance remains pending until the central verifier extension is received,
+this consumer pin names that accepted revision, and the final combined LM
+candidate passes actual installed-native-hook replay, full Strict,
+independent review, the real six-job cohort and receiving-main validation.
+The tests include changed/missing pins and recipe bytes, duplicate/nonfinite
+JSON, unexpected paths, stale source/attempt identities, missing block
+artifacts, partial envelope inventories, distinct hardware strata, actual
+control failures and retained failed attempts. These checks qualify the
+consumer boundary only. A/A and injected controls cannot establish speedup,
+fresh canonical R parity, full-width numerical or masking acceptance,
+production use, actual owner-device qualification, or LM03 scientific
+admission. All earlier failure records and method-specific holds above remain.

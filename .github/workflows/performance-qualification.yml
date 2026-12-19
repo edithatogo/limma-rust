@@ -1,0 +1,147 @@
+name: Performance qualification
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/common/**'
+      - 'tests/named_consumer.rs'
+      - 'tests-validation/fresh-reference/**'
+      - 'tests-validation/scripts/**'
+      - 'examples/benchmark_named.rs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'scripts/performance_canary.py'
+      - 'scripts/test_performance_canary.py'
+      - 'conductor/performance-harness.json'
+      - '.github/workflows/performance-qualification.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tests/common/**'
+      - 'tests/named_consumer.rs'
+      - 'tests-validation/fresh-reference/**'
+      - 'tests-validation/scripts/**'
+      - 'examples/benchmark_named.rs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'scripts/performance_canary.py'
+      - 'scripts/test_performance_canary.py'
+      - 'conductor/performance-harness.json'
+      - '.github/workflows/performance-qualification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  blocks:
+    name: Named workload block ${{ matrix.block }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        block: [0, 1, 2, 3, 4, 5]
+    env:
+      CARGO_BUILD_JOBS: '2'
+      PERFORMANCE_TOOLS: ${{ runner.temp }}/limma-performance-producer
+      PERFORMANCE_PYTHON: ${{ runner.temp }}/limma-performance-python
+    steps:
+      - name: Check out the exact workload
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Set up qualified Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.15.2'
+      - name: Verify the received shared runtime before installation
+        run: python scripts/performance_canary.py download --tools "$PERFORMANCE_TOOLS"
+      - name: Install the isolated hash-locked schema dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv "$PERFORMANCE_PYTHON"
+          "$PERFORMANCE_PYTHON/bin/python" -m pip install --disable-pip-version-check \
+            --only-binary=:all: --require-hashes \
+            -r "$PERFORMANCE_TOOLS/tooling/estate-evidence-requirements.txt"
+      - name: Build the bounded named workload with the declared compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.95.0 --profile minimal
+          cargo +1.95.0 build --locked --release --example benchmark_named
+      - name: Replay the independent reference and collect the fixed block
+        env:
+          BLOCK: ${{ matrix.block }}
+        run: |
+          "$PERFORMANCE_PYTHON/bin/python" scripts/performance_canary.py collect \
+            --tools "$PERFORMANCE_TOOLS" --block "$BLOCK" \
+            --output "artifacts/performance/block-$BLOCK"
+      - name: Retain all raw observations and failed attempts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: limma-performance-block-${{ matrix.block }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/performance/
+          if-no-files-found: warn
+          retention-days: 14
+
+  aggregate:
+    name: Verify the fixed runner cohort
+    needs: blocks
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PERFORMANCE_TOOLS: ${{ runner.temp }}/limma-performance-producer
+      PERFORMANCE_PYTHON: ${{ runner.temp }}/limma-performance-python
+    steps:
+      - name: Check out the exact workload
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Set up qualified Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.15.2'
+      - name: Verify the received shared runtime before installation
+        run: python scripts/performance_canary.py download --tools "$PERFORMANCE_TOOLS"
+      - name: Install the isolated hash-locked schema dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv "$PERFORMANCE_PYTHON"
+          "$PERFORMANCE_PYTHON/bin/python" -m pip install --disable-pip-version-check \
+            --only-binary=:all: --require-hashes \
+            -r "$PERFORMANCE_TOOLS/tooling/estate-evidence-requirements.txt"
+      - name: Receive only this run attempt's six block artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: limma-performance-block-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/performance-input/
+          merge-multiple: true
+      - name: Revalidate every record and evaluate each actual runtime stratum
+        run: |
+          "$PERFORMANCE_PYTHON/bin/python" scripts/performance_canary.py aggregate \
+            --tools "$PERFORMANCE_TOOLS" --input artifacts/performance-input \
+            --output artifacts/performance-cohort
+      - name: Retain cohort decisions and provider assignment observations
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: limma-performance-cohort-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/performance-cohort/
+          if-no-files-found: warn
+          retention-days: 14

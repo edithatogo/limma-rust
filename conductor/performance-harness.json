@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "repository": "edithatogo/repository-standards",
+  "revision": "613422dc046d858c39866e61bea6dcab67ebdd7f",
+  "admission": "received",
+  "receiving_run_url": "https://github.com/edithatogo/repository-standards/actions/runs/50467498710",
+  "files": [
+    {
+      "path": "scripts/performance_measurement.py",
+      "size_bytes": 15367,
+      "sha256": "8be88607dc226cd8c5c966ccc17fa577e5f8790dd94fa5ba3328e74eccb25a02",
+      "git_blob": "60e89dd74882fafaebde135ee4081b92eb28c14c"
+    },
+    {
+      "path": "scripts/bounded_process.py",
+      "size_bytes": 2291,
+      "sha256": "912cbdbd8e8e44cbdada6f2a0d6a8b9fde52f02edf80f92c640e296db56113d5",
+      "git_blob": "920ce8ee81d9bd5c15dbb5fa73e95926884c48eb"
+    },
+    {
+      "path": "scripts/paired_performance_budget.py",
+      "size_bytes": 3396,
+      "sha256": "4cab1f8ca62c460a2e78cb21d2d69e3e85d08b16f8ce72875365515a57136a92",
+      "git_blob": "53b20336a53c134ff483f7f562326536c87967f9"
+    },
+    {
+      "path": "scripts/research_evidence.py",
+      "size_bytes": 15402,
+      "sha256": "d6dd54b2a2b57b4cf359c558fc6498cbfc1e760f94430db5179d31fb49129cbb",
+      "git_blob": "1496481f9ade33d3f4d44450e02ff1949cfa620a"
+    },
+    {
+      "path": "schemas/research-evidence-run.schema.json",
+      "size_bytes": 3592,
+      "sha256": "f731085fe2c57238276938f5ff61f25b0d0ed732d589683deb21f56dc507085e",
+      "git_blob": "2ff1768199004e1eed3ec912cf796f32fe82ea83"
+    },
+    {
+      "path": "tooling/estate-evidence-requirements.txt",
+      "size_bytes": 236,
+      "sha256": "3e66e34227e918ef76e97f9b3494b526e11abb049a9d884c6e85146bbd9f70b4",
+      "git_blob": "f71301855d28740ba44ca6fb0c6bf814e5ca1d36"
+    }
+  ],
+  "protocol": {
+    "kind": "limma_named_synthetic_runner_cohort_v1",
+    "expected_pairs": 6,
+    "blocks": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "cases": [
+      "complete",
+      "missing"
+    ],
+    "controls": [
+      "normal",
+      "slowdown",
+      "wrong-output",
+      "skipped-work"
+    ],
+    "fit_repeats_per_command": 64,
+    "slowdown_milliseconds": 100,
+    "repetitions": 3,
+    "warmups": 1,
+    "timeout_seconds": 2,
+    "command_deadline_budget_seconds_per_block": 128,
+    "output_limit_bytes": 65536,
+    "max_spread_basis_points": 2000,
+    "budget_basis_points": 500,
+    "env": {
+      "LANG": "C",
+      "LC_ALL": "C",
+      "RUST_BACKTRACE": "0"
+    }
+  },
+  "oracle_source_revision": "275289c30e3f86c8504bc1bb8a7f6c1424c4ca84",
+  "frozen_oracle": [
+    {
+      "path": "tests/named_consumer.rs",
+      "git_blob": "f5fcc1d4f1a811e2cc5bdec602f90f6c62b9aaeb",
+      "size_bytes": 10099
+    },
+    {
+      "path": "tests/common/mod.rs",
+      "git_blob": "8282b42c62307a3bab80d995c3a6676fcde881ac",
+      "size_bytes": 18418
+    },
+    {
+      "path": "tests/common/matrix.rs",
+      "git_blob": "f979e2758b10da0872e6320c9b49be4dddecc063",
+      "size_bytes": 5186
+    },
+    {
+      "path": "docs/named-consumer-v1.md",
+      "git_blob": "b5ddbf55df1f1e797d10e632ade6c22050efc142",
+      "size_bytes": 14342
+    },
+    {
+      "path": "tests-validation/scripts/fresh_reference.R",
+      "git_blob": "ef08577e603e5d29483556a797c92906d263f3b9",
+      "size_bytes": 6433
+    },
+    {
+      "path": "tests-validation/scripts/reference-environment.json",
+      "git_blob": "7923d85685bf012cd5b5016321144ee00f51ec70",
+      "size_bytes": 3562
+    },
+    {
+      "path": "tests-validation/scripts/reference-packages.sha256.tsv",
+      "git_blob": "5966a74c91287e3da2ea3556e5c6ebb1a9520278",
+      "size_bytes": 913
+    },
+    {
+      "path": "tests-validation/scripts/install_reference_debian.sh",
+      "git_blob": "9361823fe019a7f71232674e0e6060be5af8d7ca",
+      "size_bytes": 2961
+    },
+    {
+      "path": "tests-validation/fresh-reference/complete/input_log2.csv",
+      "git_blob": "a8188d9eb2d8a463b6754a74bfff1e9c7a14a4eb",
+      "size_bytes": 23453
+    },
+    {
+      "path": "tests-validation/fresh-reference/complete/design.csv",
+      "git_blob": "d949054e4d08b3e74021a2e14ea7f87be51a3f63",
+      "size_bytes": 316
+    },
+    {
+      "path": "tests-validation/fresh-reference/complete/contrasts.csv",
+      "git_blob": "47b6ad7761946ade88c6dfc9c731632a294e5906",
+      "size_bytes": 98
+    },
+    {
+      "path": "tests-validation/fresh-reference/complete/contrasts_stdev_unscaled.csv",
+      "git_blob": "ed0fdc098d8cb71a9951f71ce07c2fd0d40e1a8f",
+      "size_bytes": 5406
+    },
+    {
+      "path": "tests-validation/fresh-reference/complete/ebayes_robFALSE_trendFALSE_moderated_se.csv",
+      "git_blob": "360df0d823de9b5ca3e8bed1374c29082422ac41",
+      "size_bytes": 5374
+    },
+    {
+      "path": "tests-validation/fresh-reference/complete/ebayes_robFALSE_trendFALSE_scalars.csv",
+      "git_blob": "92041d33d9afc57fde98bdef471d272874314654",
+      "size_bytes": 12971
+    },
+    {
+      "path": "tests-validation/fresh-reference/complete/lmfit_scalars.csv",
+      "git_blob": "1c5ac9ef6348d603fce6b7152629143e50012a2d",
+      "size_bytes": 5485
+    },
+    {
+      "path": "tests-validation/fresh-reference/complete/ebayes_robFALSE_trendFALSE_toptable_1.csv",
+      "git_blob": "bbf7d3b431e7a41113987cf7fd9420553f4de2f5",
+      "size_bytes": 17023
+    },
+    {
+      "path": "tests-validation/fresh-reference/complete/ebayes_robFALSE_trendFALSE_toptable_2.csv",
+      "git_blob": "5a41c516cf7f429dcadb2ab661f93d7a1dcec8ab",
+      "size_bytes": 17028
+    },
+    {
+      "path": "tests-validation/fresh-reference/missing/input_log2.csv",
+      "git_blob": "49331d22c4da0e53a8c04dd576304e5a52531232",
+      "size_bytes": 23149
+    },
+    {
+      "path": "tests-validation/fresh-reference/missing/design.csv",
+      "git_blob": "d949054e4d08b3e74021a2e14ea7f87be51a3f63",
+      "size_bytes": 316
+    },
+    {
+      "path": "tests-validation/fresh-reference/missing/contrasts.csv",
+      "git_blob": "47b6ad7761946ade88c6dfc9c731632a294e5906",
+      "size_bytes": 98
+    },
+    {
+      "path": "tests-validation/fresh-reference/missing/contrasts_stdev_unscaled.csv",
+      "git_blob": "072426f8e6392b0b5dc91826f864f6fc14cfc4bd",
+      "size_bytes": 5355
+    },
+    {
+      "path": "tests-validation/fresh-reference/missing/ebayes_robFALSE_trendFALSE_moderated_se.csv",
+      "git_blob": "2345730f3600bcc52042e35368e3164f89951e64",
+      "size_bytes": 5322
+    },
+    {
+      "path": "tests-validation/fresh-reference/missing/ebayes_robFALSE_trendFALSE_scalars.csv",
+      "git_blob": "3c5e92400c16835ed595cffa600612c68d811e62",
+      "size_bytes": 11927
+    },
+    {
+      "path": "tests-validation/fresh-reference/missing/lmfit_scalars.csv",
+      "git_blob": "de729d0f674e14903715bb95be25f5699f2184ee",
+      "size_bytes": 5483
+    },
+    {
+      "path": "tests-validation/fresh-reference/missing/ebayes_robFALSE_trendFALSE_toptable_1.csv",
+      "git_blob": "b3f091995a80438351f7fe567b139c0d4ac8382d",
+      "size_bytes": 16895
+    },
+    {
+      "path": "tests-validation/fresh-reference/missing/ebayes_robFALSE_trendFALSE_toptable_2.csv",
+      "git_blob": "2cb7fa03732c8043b51811ab09a20d347ef8307a",
+      "size_bytes": 16789
+    }
+  ]
+}
