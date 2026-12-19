@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import copy
 import io
-import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager, redirect_stderr
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -22,20 +21,29 @@ import performance_canary as p
 
 REVISION = "a" * 40
 IDENTITY: dict[str, Any] = {
-    "repository": "edithatogo/limma-rust", "run_id": "123", "run_attempt": "1",
+    "repository": "edithatogo/limma-rust",
+    "run_id": "123",
+    "run_attempt": "1",
     "source_revision": REVISION,
 }
 HOSTED = {
-    "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted",
-    "GITHUB_REPOSITORY": "edithatogo/limma-rust", "GITHUB_RUN_ID": "123",
-    "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SHA": REVISION, "RUNNER_NAME": "runner-0",
-    "ImageOS": "ubuntu24", "ImageVersion": "fixed-image",
+    "GITHUB_ACTIONS": "true",
+    "RUNNER_ENVIRONMENT": "github-hosted",
+    "GITHUB_REPOSITORY": "edithatogo/limma-rust",
+    "GITHUB_RUN_ID": "123",
+    "GITHUB_RUN_ATTEMPT": "1",
+    "GITHUB_SHA": REVISION,
+    "RUNNER_NAME": "runner-0",
+    "ImageOS": "ubuntu24",
+    "ImageVersion": "fixed-image",
 }
 
 
 def item(path: str, raw: bytes, central: bool = False) -> dict[str, Any]:
     result: dict[str, Any] = {
-        "path": path, "size_bytes": len(raw), "git_blob": p.git_blob(raw),
+        "path": path,
+        "size_bytes": len(raw),
+        "git_blob": p.git_blob(raw),
     }
     if central:
         result["sha256"] = p.digest(raw)
@@ -55,11 +63,14 @@ def fixture(root: Path) -> dict[str, Any]:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(name + "\n", encoding="utf-8")
     return {
-        "schema_version": 1, "repository": "edithatogo/repository-standards",
-        "revision": "b" * 40, "admission": "received",
+        "schema_version": 1,
+        "repository": "edithatogo/repository-standards",
+        "revision": "b" * 40,
+        "admission": "received",
         "receiving_run_url": "https://github.com/edithatogo/repository-standards/actions/runs/42",
         "files": [item(path, b"# fixture\n", True) for path in sorted(p.REQUIRED_FILES)],
-        "protocol": copy.deepcopy(p.PROTOCOL), "oracle_source_revision": "c" * 40,
+        "protocol": copy.deepcopy(p.PROTOCOL),
+        "oracle_source_revision": "c" * 40,
         "frozen_oracle": frozen,
     }
 
@@ -75,16 +86,21 @@ class Engine(ModuleType):
     def measure_block(self, plan: dict[str, Any]) -> dict[str, Any]:
         mode = plan["arms"]["candidate"]["argv"][-1]
         return {
-            "plan": copy.deepcopy(plan), "collector_instrumentation_detected": False,
+            "plan": copy.deepcopy(plan),
+            "collector_instrumentation_detected": False,
             "observations": [
                 {
                     "arm": arm,
-                    "status": "output_mismatch" if (
-                        arm == "candidate" and mode in ("wrong-output", "skipped-work")
+                    "status": "output_mismatch"
+                    if (
+                        arm == "candidate"
+                        and mode in ("wrong-output", "skipped-work")
                         or self.mismatch
-                    ) else "completed",
+                    )
+                    else "completed",
                 }
-                for _ in range(4) for arm in ("baseline", "candidate")
+                for _ in range(4)
+                for arm in ("baseline", "candidate")
             ],
         }
 
@@ -113,7 +129,9 @@ class Research(ModuleType):
             raise ValueError("fixture_definition_identity")
         references = [
             *(definition[key] for key in ("protocol", "pipeline", "environment", "parameters")),
-            *definition["inputs"], *record["attempt"]["evidence"], *record["attempt"]["outputs"],
+            *definition["inputs"],
+            *record["attempt"]["evidence"],
+            *record["attempt"]["outputs"],
         ]
         for reference in references:
             if p.digest(p.read_bytes(root / reference["locator"])) != reference["sha256"]:
@@ -124,10 +142,16 @@ class Research(ModuleType):
 def provider_records() -> dict[int, dict[str, Any]]:
     return {
         block: {
-            "id": 100 + block, "runner_id": 200 + block, "runner_name": f"runner-{block}",
-            "name": f"Named workload block {block}", "run_id": 123, "run_attempt": 1,
-            "head_sha": REVISION, "started_at": "2026-12-19T00:00:00Z",
-            "completed_at": "2026-12-19T00:01:00Z", "html_url": "https://github.com/job",
+            "id": 100 + block,
+            "runner_id": 200 + block,
+            "runner_name": f"runner-{block}",
+            "name": f"Named workload block {block}",
+            "run_id": 123,
+            "run_attempt": 1,
+            "head_sha": REVISION,
+            "started_at": "2026-12-19T00:00:00Z",
+            "completed_at": "2026-12-19T00:01:00Z",
+            "html_url": "https://github.com/job",
         }
         for block in range(6)
     }
@@ -141,11 +165,16 @@ class BoundaryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 p.validate_pin([])
             mutations: list[tuple[str, Any]] = [
-                ("schema_version", True), ("revision", "main"), ("revision", "0" * 40),
-                ("admission", "pending_receiving"), ("receiving_run_url", ""),
-                ("oracle_source_revision", "main"), ("repository", "other/repository"),
+                ("schema_version", True),
+                ("revision", "main"),
+                ("revision", "0" * 40),
+                ("admission", "pending_receiving"),
+                ("receiving_run_url", ""),
+                ("oracle_source_revision", "main"),
+                ("repository", "other/repository"),
                 ("protocol", {**p.PROTOCOL, "expected_pairs": 1}),
-                ("files", []), ("frozen_oracle", {}),
+                ("files", []),
+                ("frozen_oracle", {}),
             ]
             for name, value in mutations:
                 changed = copy.deepcopy(pin)
@@ -153,8 +182,11 @@ class BoundaryTests(unittest.TestCase):
                 with self.subTest(field=name, value=value), self.assertRaises(ValueError):
                     p.validate_pin(changed)
             for field, value in (
-                ("path", "../other.py"), ("size_bytes", True), ("size_bytes", 0),
-                ("git_blob", "0" * 40), ("sha256", "0" * 64),
+                ("path", "../other.py"),
+                ("size_bytes", True),
+                ("size_bytes", 0),
+                ("git_blob", "0" * 40),
+                ("sha256", "0" * 64),
             ):
                 changed = copy.deepcopy(pin)
                 changed["files"][0][field] = value
@@ -208,8 +240,10 @@ class BoundaryTests(unittest.TestCase):
             root = Path(temporary)
             pin = fixture(root)
             destination = root / "tools"
+
             def response(*_args: Any, **_kwargs: Any) -> io.BytesIO:
                 return io.BytesIO(b"# fixture\n")
+
             with patch.object(p, "urlopen", side_effect=response):
                 p.download(pin, destination)
             with p.inherited(destination, pin) as (engine, research):
@@ -272,8 +306,11 @@ class BoundaryTests(unittest.TestCase):
             self.assertEqual(p.hosted_identity(), IDENTITY)
             self.assertEqual(p.hosted_identity(5)["job_name"], "Named workload block 5")
             for field, value in (
-                ("GITHUB_ACTIONS", "false"), ("RUNNER_ENVIRONMENT", "self-hosted"),
-                ("GITHUB_RUN_ID", "0"), ("GITHUB_RUN_ATTEMPT", "bad"), ("GITHUB_SHA", "main"),
+                ("GITHUB_ACTIONS", "false"),
+                ("RUNNER_ENVIRONMENT", "self-hosted"),
+                ("GITHUB_RUN_ID", "0"),
+                ("GITHUB_RUN_ATTEMPT", "bad"),
+                ("GITHUB_SHA", "main"),
             ):
                 with patch.dict(os.environ, {field: value}), self.assertRaises(ValueError):
                     p.hosted_identity(0)
@@ -281,31 +318,39 @@ class BoundaryTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     p.hosted_identity(invalid)
         self.assertFalse(p.control_matches("normal", {"collector_instrumentation_detected": True}))
-        self.assertFalse(p.control_matches("normal", {
-            "collector_instrumentation_detected": False,
-            "observations": [{"arm": "baseline", "status": "timeout_unknown"}],
-        }))
+        self.assertFalse(
+            p.control_matches(
+                "normal",
+                {
+                    "collector_instrumentation_detected": False,
+                    "observations": [{"arm": "baseline", "status": "timeout_unknown"}],
+                },
+            )
+        )
 
     def test_provider_assignments_require_six_distinct_completed_runners(self) -> None:
         records = provider_records()
-        jobs = [
-            {**job, "status": "completed", "conclusion": "success"}
-            for job in records.values()
-        ]
+        jobs = [{**job, "status": "completed", "conclusion": "success"} for job in records.values()]
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary)
+
             def observe(data: dict[str, Any]) -> dict[int, dict[str, Any]]:
                 raw = p.canonical(data)
                 with patch.object(p, "urlopen", return_value=io.BytesIO(raw)):
                     return p.provider_jobs(IDENTITY, output)
+
             self.assertEqual(observe({"total_count": 6, "jobs": jobs}), records)
             with self.assertRaises(ValueError):
                 observe({"total_count": 7, "jobs": jobs})
             with self.assertRaises(ValueError):
                 observe({"total_count": 5, "jobs": jobs[:-1]})
             for field, value in (
-                ("runner_id", jobs[1]["runner_id"]), ("id", 0), ("run_id", 124),
-                ("run_attempt", 2), ("status", "queued"), ("conclusion", "failure"),
+                ("runner_id", jobs[1]["runner_id"]),
+                ("id", 0),
+                ("run_id", 124),
+                ("run_attempt", 2),
+                ("status", "queued"),
+                ("conclusion", "failure"),
                 ("runner_name", ""),
             ):
                 changed = copy.deepcopy(jobs)
@@ -318,7 +363,7 @@ class BoundaryTests(unittest.TestCase):
 
 class CohortTests(unittest.TestCase):
     @contextmanager
-    def workspace(self) -> Iterator[tuple[Path, dict[str, Any], Engine]]:
+    def workspace(self) -> Generator[tuple[Path, dict[str, Any], Engine]]:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             pin = fixture(root)
@@ -326,7 +371,9 @@ class CohortTests(unittest.TestCase):
             research = Research()
 
             @contextmanager
-            def inherited(_directory: Path, _pin: dict[str, Any]) -> Iterator[tuple[ModuleType, ModuleType]]:
+            def inherited(
+                _directory: Path, _pin: dict[str, Any]
+            ) -> Generator[tuple[ModuleType, ModuleType]]:
                 yield engine, research
 
             def command(argv: list[str], _root: Path, timeout: int = 30) -> bytes:
@@ -395,7 +442,10 @@ class CohortTests(unittest.TestCase):
             result = p.aggregate(root, inputs, separate, root / "unused-tools", pin)
             self.assertEqual(len(result["comparisons_by_runtime_stratum"]), 16)
             self.assertEqual(
-                {value["attempted_blocks"] for value in result["comparisons_by_runtime_stratum"].values()},
+                {
+                    value["attempted_blocks"]
+                    for value in result["comparisons_by_runtime_stratum"].values()
+                },
                 {1, 5},
             )
 
@@ -464,7 +514,11 @@ class CohortTests(unittest.TestCase):
                 else:
                     target, value = "source_snapshot", {"source": "f" * 64}
                 owner: Any = engine if mode == "empty-output" else p
-                options = {"side_effect": value} if mode in ("source", "runtime") else {"return_value": value}
+                options = (
+                    {"side_effect": value}
+                    if mode in ("source", "runtime")
+                    else {"return_value": value}
+                )
                 with patch.object(owner, target, **options), self.assertRaises(ValueError):
                     p.collect(root, output, root / "unused-tools", pin, 0)
                 if mode == "control":
@@ -478,7 +532,9 @@ class CohortTests(unittest.TestCase):
             p.write(path, pin)
             with patch.object(p, "ROOT", root):
                 with (
-                    patch.object(sys, "argv", ["performance", "download", "--tools", str(root / "tools")]),
+                    patch.object(
+                        sys, "argv", ["performance", "download", "--tools", str(root / "tools")]
+                    ),
                     patch.object(p, "download") as download,
                 ):
                     self.assertEqual(p.main(), 0)
@@ -491,7 +547,9 @@ class CohortTests(unittest.TestCase):
                 ]
                 for extra in cases:
                     with (
-                        patch.object(sys, "argv", ["performance", *extra, "--tools", str(root / "tools")]),
+                        patch.object(
+                            sys, "argv", ["performance", *extra, "--tools", str(root / "tools")]
+                        ),
                         patch.object(p, "collect", side_effect=ValueError("fixture failure")),
                         redirect_stderr(io.StringIO()),
                     ):
@@ -499,23 +557,42 @@ class CohortTests(unittest.TestCase):
                 self.assertEqual(p.load(root / "failed/failure.json")["status"], "failed")
                 for index, missing in enumerate(([], [5])):
                     with (
-                        patch.object(sys, "argv", [
-                            "performance", "aggregate", "--tools", str(root / "tools"),
-                            "--input", str(root / "input"), "--output", str(root / f"result-{index}"),
-                        ]),
+                        patch.object(
+                            sys,
+                            "argv",
+                            [
+                                "performance",
+                                "aggregate",
+                                "--tools",
+                                str(root / "tools"),
+                                "--input",
+                                str(root / "input"),
+                                "--output",
+                                str(root / f"result-{index}"),
+                            ],
+                        ),
                         patch.object(p, "aggregate", return_value={"missing_blocks": missing}),
                     ):
                         self.assertEqual(p.main(), 1 if missing else 0)
                 with (
-                    patch.object(sys, "argv", [
-                        "performance", "collect", "--tools", str(root / "tools"),
-                        "--output", str(root / "success"), "--block", "0",
-                    ]),
+                    patch.object(
+                        sys,
+                        "argv",
+                        [
+                            "performance",
+                            "collect",
+                            "--tools",
+                            str(root / "tools"),
+                            "--output",
+                            str(root / "success"),
+                            "--block",
+                            "0",
+                        ],
+                    ),
                     patch.object(p, "collect") as collect,
                 ):
                     self.assertEqual(p.main(), 0)
                     collect.assert_called_once()
-
 
 
 def window_fixture(days: int = 14) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -540,8 +617,10 @@ def window_fixture(days: int = 14) -> tuple[dict[str, Any], dict[str, Any]]:
             for mode in p.MODES:
                 wrong = mode in {"wrong-output", "skipped-work"}
                 classification = (
-                    "inconclusive" if wrong
-                    else "regression_signal" if mode == "slowdown"
+                    "inconclusive"
+                    if wrong
+                    else "regression_signal"
+                    if mode == "slowdown"
                     else "within_budget_signal"
                 )
                 comparisons[f"{case}/{mode}/{'e' * 64}"] = {
@@ -596,14 +675,14 @@ class WindowTests(unittest.TestCase):
         self.assertFalse(result["scientific_admission"])
         self.assertFalse(result["frontier_maturity_certified"])
         self.assertEqual(result["source_anchor_run_id"], "1000")
-        self.assertTrue(all(row["expected_blocks"] == list(range(6)) for row in result["observations"]))
+        self.assertTrue(
+            all(row["expected_blocks"] == list(range(6)) for row in result["observations"])
+        )
         self.assertIn("new prospective window", result["rollback"])
 
     def test_ten_days_do_not_manufacture_fourteen_elapsed_days(self) -> None:
         inventory, cohorts = window_fixture(10)
-        result = p.assess_window(
-            inventory, cohorts, p.WINDOW_START + timedelta(days=10, hours=1)
-        )
+        result = p.assess_window(inventory, cohorts, p.WINDOW_START + timedelta(days=10, hours=1))
         self.assertEqual(len(result["qualified_distinct_days"]), 10)
         self.assertIn("fourteen_day_window_not_elapsed", result["holds"])
         self.assertEqual(result["status"], "held")
@@ -690,7 +769,9 @@ class WindowTests(unittest.TestCase):
             with self.subTest(field=field):
                 _, cohorts = window_fixture(1)
                 cohort = cohorts["1000"]
-                cohort["comparisons_by_runtime_stratum"][f"complete/normal/{'e' * 64}"][field] = value
+                cohort["comparisons_by_runtime_stratum"][f"complete/normal/{'e' * 64}"][field] = (
+                    value
+                )
                 self.assertTrue(p.cohort_holds(cohort))
         _, cohorts = window_fixture(1)
         original = cohorts["1000"]
@@ -702,7 +783,9 @@ class WindowTests(unittest.TestCase):
             elif change == "unknown":
                 comparisons["unexpected"] = {}
             elif change == "split":
-                comparisons[f"complete/normal/{'f' * 64}"] = comparisons[f"complete/normal/{'e' * 64}"]
+                comparisons[f"complete/normal/{'f' * 64}"] = comparisons[
+                    f"complete/normal/{'e' * 64}"
+                ]
             elif change == "invalid":
                 comparisons[f"complete/normal/{'e' * 64}"] = []
             elif change == "rejection":
@@ -742,13 +825,23 @@ class WindowTests(unittest.TestCase):
     def test_provider_inventory_is_complete_bounded_and_owned(self) -> None:
         inventory, _ = window_fixture(1)
         self.assertEqual(len(p.window_runs(inventory)), 1)
-        for invalid in ([], {}, {"total_count": True, "workflow_runs": []},
-                        {"total_count": 2, "workflow_runs": inventory["workflow_runs"]}):
+        invalid_inventories: tuple[Any, ...] = (
+            [],
+            {},
+            {"total_count": True, "workflow_runs": []},
+            {"total_count": 2, "workflow_runs": inventory["workflow_runs"]},
+        )
+        for invalid in invalid_inventories:
             with self.assertRaises(ValueError):
                 p.window_runs(invalid)
         for key, value in (
-            ("id", True), ("id", 0), ("run_attempt", 0), ("event", "push"),
-            ("head_branch", "other"), ("path", "other.yml"), ("head_sha", "0" * 40),
+            ("id", True),
+            ("id", 0),
+            ("run_attempt", 0),
+            ("event", "push"),
+            ("head_branch", "other"),
+            ("path", "other.yml"),
+            ("head_sha", "0" * 40),
             ("created_at", "2027-01-03T03:17:00Z"),
         ):
             changed = copy.deepcopy(inventory)
@@ -773,7 +866,11 @@ class WindowTests(unittest.TestCase):
         self.assertTrue(p.schedule_decision("schedule", identity, inventory, now)["collect"])
         for event in ("pull_request", "push", "workflow_dispatch"):
             self.assertTrue(p.schedule_decision(event, identity, {}, p.WINDOW_END)["collect"])
-        self.assertFalse(p.schedule_decision("schedule", identity, {}, p.WINDOW_START - timedelta(seconds=1))["collect"])
+        self.assertFalse(
+            p.schedule_decision("schedule", identity, {}, p.WINDOW_START - timedelta(seconds=1))[
+                "collect"
+            ]
+        )
         expired = p.schedule_decision("schedule", identity, {}, p.WINDOW_END)
         self.assertFalse(expired["collect"])
         self.assertTrue(expired["assess"])
@@ -785,23 +882,31 @@ class WindowTests(unittest.TestCase):
                 ordinary = p.schedule_decision(event, identity, {}, later)
                 self.assertTrue(ordinary["collect"])
                 self.assertFalse(ordinary["assess"])
-        self.assertFalse(p.schedule_decision(
-            "schedule", identity, inventory, now + timedelta(days=1))["collect"])
+        self.assertFalse(
+            p.schedule_decision("schedule", identity, inventory, now + timedelta(days=1))["collect"]
+        )
         duplicate = copy.deepcopy(inventory["workflow_runs"][0])
         duplicate["id"] = 1001
         inventory["workflow_runs"].append(duplicate)
         inventory["total_count"] = 2
-        self.assertFalse(p.schedule_decision(
-            "schedule", {**identity, "run_id": "1001"}, inventory, now)["collect"])
+        self.assertFalse(
+            p.schedule_decision("schedule", {**identity, "run_id": "1001"}, inventory, now)[
+                "collect"
+            ]
+        )
         inventory["workflow_runs"][0]["run_attempt"] = 2
-        self.assertFalse(p.schedule_decision(
-            "schedule", {**identity, "run_attempt": "2"}, inventory, now)["collect"])
-        for args in (
+        self.assertFalse(
+            p.schedule_decision("schedule", {**identity, "run_attempt": "2"}, inventory, now)[
+                "collect"
+            ]
+        )
+        invalid_calls: list[tuple[str, dict[str, Any], dict[str, Any], datetime]] = [
             ("unknown", identity, {}, now),
             ("schedule", identity, inventory, datetime(2026, 12, 20)),
             ("schedule", {**identity, "run_id": "999"}, inventory, now),
             ("schedule", identity, inventory, now),
-        ):
+        ]
+        for args in invalid_calls:
             with self.assertRaises(ValueError):
                 p.schedule_decision(*args)
 
@@ -812,10 +917,16 @@ class WindowTests(unittest.TestCase):
             with patch.dict(os.environ, {**HOSTED, "GITHUB_TOKEN": "fixture-token"}, clear=True):
                 observed = root / "observed"
                 observed.mkdir()
-                with patch.object(p, "urlopen", return_value=io.BytesIO(p.canonical(inventory))) as request:
+                with patch.object(
+                    p, "urlopen", return_value=io.BytesIO(p.canonical(inventory))
+                ) as request:
                     self.assertEqual(p.window_inventory(observed), inventory)
-                    self.assertIn("created=2026-12-20..2027-01-02", request.call_args.args[0].full_url)
-                    self.assertEqual(len((observed / "artifact-requests.tsv").read_text().splitlines()), 14)
+                    self.assertIn(
+                        "created=2026-12-20..2027-01-02", request.call_args.args[0].full_url
+                    )
+                    self.assertEqual(
+                        len((observed / "artifact-requests.tsv").read_text().splitlines()), 14
+                    )
                 with patch.dict(os.environ, {"GITHUB_TOKEN": ""}), self.assertRaises(ValueError):
                     p.window_inventory(observed)
                 with (

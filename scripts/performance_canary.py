@@ -12,7 +12,7 @@ import platform
 import re
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -25,7 +25,12 @@ PIN_PATH = "conductor/performance-harness.json"
 WORKFLOW = ".github/workflows/performance-qualification.yml"
 CASES = ("complete", "missing")
 MODES = ("normal", "slowdown", "wrong-output", "skipped-work")
-MODULES = ("bounded_process", "paired_performance_budget", "performance_measurement", "research_evidence")
+MODULES = (
+    "bounded_process",
+    "paired_performance_budget",
+    "performance_measurement",
+    "research_evidence",
+)
 REQUIRED_FILES = {f"scripts/{name}.py" for name in MODULES} | {
     "schemas/research-evidence-run.schema.json",
     "tooling/estate-evidence-requirements.txt",
@@ -88,9 +93,7 @@ FIXTURE_NAMES = (
     "ebayes_robFALSE_trendFALSE_toptable_2.csv",
 )
 FROZEN_PATHS = set(RECIPE_PATHS) | {
-    f"tests-validation/fresh-reference/{case}/{name}"
-    for case in CASES
-    for name in FIXTURE_NAMES
+    f"tests-validation/fresh-reference/{case}/{name}" for case in CASES for name in FIXTURE_NAMES
 }
 
 
@@ -103,7 +106,9 @@ def digest(raw: bytes) -> str:
 
 
 def git_blob(raw: bytes) -> str:
-    return hashlib.sha1(f"blob {len(raw)}\0".encode("ascii") + raw, usedforsecurity=False).hexdigest()
+    return hashlib.sha1(
+        f"blob {len(raw)}\0".encode("ascii") + raw, usedforsecurity=False
+    ).hexdigest()
 
 
 def read_bytes(path: Path, limit: int = MAX_FILE) -> bytes:
@@ -144,7 +149,9 @@ def reject_constant(_value: str) -> Any:
 
 
 def load(path: Path) -> Any:
-    return json.loads(read_bytes(path), object_pairs_hook=unique_object, parse_constant=reject_constant)
+    return json.loads(
+        read_bytes(path), object_pairs_hook=unique_object, parse_constant=reject_constant
+    )
 
 
 def write(path: Path, value: Any) -> None:
@@ -154,8 +161,15 @@ def write(path: Path, value: Any) -> None:
 
 def validate_pin(value: Any) -> dict[str, Any]:
     fields = {
-        "schema_version", "repository", "revision", "admission",
-        "receiving_run_url", "files", "protocol", "oracle_source_revision", "frozen_oracle",
+        "schema_version",
+        "repository",
+        "revision",
+        "admission",
+        "receiving_run_url",
+        "files",
+        "protocol",
+        "oracle_source_revision",
+        "frozen_oracle",
     }
     if type(value) is not dict:
         raise ValueError("invalid_pin")
@@ -183,7 +197,9 @@ def validate_pin(value: Any) -> dict[str, Any]:
             raise ValueError("incomplete_pin")
         seen: set[str] = set()
         for item in items:
-            expected = {"path", "size_bytes", "git_blob"} | ({"sha256"} if key == "files" else set())
+            expected = {"path", "size_bytes", "git_blob"} | (
+                {"sha256"} if key == "files" else set[str]()
+            )
             if (
                 type(item) is not dict
                 or set(item) != expected
@@ -209,7 +225,8 @@ def verified(raw: bytes, item: dict[str, Any]) -> bytes:
     if (
         len(raw) != item["size_bytes"]
         or git_blob(raw) != item["git_blob"]
-        or "sha256" in item and digest(raw) != item["sha256"]
+        or "sha256" in item
+        and digest(raw) != item["sha256"]
     ):
         raise ValueError("pinned_bytes_changed")
     return raw
@@ -227,14 +244,16 @@ def download(pin: dict[str, Any], destination: Path) -> None:
 
 
 @contextmanager
-def inherited(directory: Path, pin: dict[str, Any]) -> Iterator[tuple[ModuleType, ModuleType]]:
+def inherited(directory: Path, pin: dict[str, Any]) -> Generator[tuple[ModuleType, ModuleType]]:
     if any(name in sys.modules for name in MODULES):
         raise ValueError("ambient_module_collision")
     for item in pin["files"]:
         verified(read_bytes(directory / item["path"]), item)
     try:
         for name in MODULES:
-            spec = importlib.util.spec_from_file_location(name, directory / "scripts" / f"{name}.py")
+            spec = importlib.util.spec_from_file_location(
+                name, directory / "scripts" / f"{name}.py"
+            )
             if spec is None or spec.loader is None:
                 raise ValueError("unloadable_inherited_module")
             module = importlib.util.module_from_spec(spec)
@@ -266,25 +285,39 @@ def command(argv: list[str], root: Path, timeout: int = 30) -> bytes:
 
 
 def source_snapshot(root: Path) -> dict[str, str]:
-    paths = command(["git", "ls-files", "-z", "src", "Cargo.toml", "Cargo.lock",
-                     "rust-toolchain.toml", "examples/benchmark_named.rs",
-                     "scripts/performance_canary.py", PIN_PATH, WORKFLOW], root).split(b"\0")
+    paths = command(
+        [
+            "git",
+            "ls-files",
+            "-z",
+            "src",
+            "Cargo.toml",
+            "Cargo.lock",
+            "rust-toolchain.toml",
+            "examples/benchmark_named.rs",
+            "scripts/performance_canary.py",
+            PIN_PATH,
+            WORKFLOW,
+        ],
+        root,
+    ).split(b"\0")
     return {
-        os.fsdecode(path): digest(read_bytes(root / os.fsdecode(path)))
-        for path in paths if path
+        os.fsdecode(path): digest(read_bytes(root / os.fsdecode(path))) for path in paths if path
     }
 
 
 def runtime(root: Path, binary: Path) -> dict[str, Any]:
     linkage = command(["ldd", str(binary)], root).decode("utf-8")
-    libraries = sorted({part for line in linkage.splitlines() for part in line.split()
-                        if part.startswith("/")})
+    libraries = sorted(
+        {part for line in linkage.splitlines() for part in line.split() if part.startswith("/")}
+    )
     if not libraries:
         raise ValueError("missing_runtime_linkage")
     cpu = Path("/proc/cpuinfo").read_text(encoding="utf-8")
     labels = {"model name", "flags", "microcode", "cpu family", "model", "stepping"}
-    observed = sorted({line.strip() for line in cpu.splitlines()
-                       if line.split(":", 1)[0].strip() in labels})
+    observed = sorted(
+        {line.strip() for line in cpu.splitlines() if line.split(":", 1)[0].strip() in labels}
+    )
     if not observed:
         raise ValueError("missing_cpu_context")
     return {
@@ -321,7 +354,8 @@ def hosted_identity(block: int | None = None) -> dict[str, Any]:
         any(not re.fullmatch(r"[1-9][0-9]*", value[key]) for key in ("run_id", "run_attempt"))
         or not re.fullmatch(r"[0-9a-f]{40}", value["source_revision"])
         or not value["source_revision"].strip("0")
-        or block is not None and (type(block) is not int or block not in PROTOCOL["blocks"])
+        or block is not None
+        and (type(block) is not int or block not in PROTOCOL["blocks"])
     ):
         raise ValueError("invalid_hosted_identity")
     if block is not None:
@@ -372,10 +406,21 @@ def provider_jobs(identity: dict[str, Any], output: Path) -> dict[int, dict[str,
             raise ValueError("unqualified_provider_assignment")
         identifiers.add(job["id"])
         runners.add(job["runner_id"])
-        result[block] = {key: job[key] for key in (
-            "id", "runner_id", "runner_name", "name", "run_id", "run_attempt",
-            "head_sha", "started_at", "completed_at", "html_url",
-        )}
+        result[block] = {
+            key: job[key]
+            for key in (
+                "id",
+                "runner_id",
+                "runner_name",
+                "name",
+                "run_id",
+                "run_attempt",
+                "head_sha",
+                "started_at",
+                "completed_at",
+                "html_url",
+            )
+        }
     return result
 
 
@@ -383,9 +428,11 @@ def control_matches(mode: str, raw: dict[str, Any]) -> bool:
     if raw["collector_instrumentation_detected"]:
         return False
     return len(raw["observations"]) == 8 and all(
-        row["status"] == (
-            "output_mismatch" if row["arm"] == "candidate"
-            and mode in ("wrong-output", "skipped-work") else "completed"
+        row["status"]
+        == (
+            "output_mismatch"
+            if row["arm"] == "candidate" and mode in ("wrong-output", "skipped-work")
+            else "completed"
         )
         for row in raw["observations"]
     )
@@ -394,8 +441,11 @@ def control_matches(mode: str, raw: dict[str, Any]) -> bool:
 def reference(directory: Path, filename: str, role: str) -> dict[str, Any]:
     raw = read_bytes(directory / filename)
     return {
-        "role": role, "locator": filename, "revision": "sha256:" + digest(raw),
-        "sha256": digest(raw), "retention": "ephemeral",
+        "role": role,
+        "locator": filename,
+        "revision": "sha256:" + digest(raw),
+        "sha256": digest(raw),
+        "retention": "ephemeral",
     }
 
 
@@ -411,7 +461,9 @@ def definition(directory: Path, identity: dict[str, Any], case: str, mode: str) 
         ],
         "pipeline": reference(directory, "workflow.yml", "workflow-pipeline"),
         "environment": reference(directory, "environment.json", "runtime-environment"),
-        "parameters": reference(directory, f"{case}-{mode}/parameters.json", "comparison-parameters"),
+        "parameters": reference(
+            directory, f"{case}-{mode}/parameters.json", "comparison-parameters"
+        ),
     }
 
 
@@ -429,17 +481,24 @@ def specification(
     binary = root / "target/release/examples/benchmark_named"
     workload = root / "tests-validation/fresh-reference" / case
     return {
-        "schema_version": 1, "run_id": run_id,
+        "schema_version": 1,
+        "run_id": run_id,
         "attempt_id": f"gha-{identity['run_id']}-{identity['run_attempt']}-block-{identity['block']}",
         "block_id": digest(canonical(identity)),
         "context_sha256": context,
         "workload_sha256": digest(read_bytes(directory / "oracle.json")),
         "protocol_sha256": digest(read_bytes(directory / "protocol.json")),
         "expected_stdout_sha256": digest(read_bytes(directory / f"oracle-{case}.csv")),
-        **{key: PROTOCOL[key] for key in (
-            "repetitions", "warmups", "timeout_seconds", "output_limit_bytes",
-            "max_spread_basis_points",
-        )},
+        **{
+            key: PROTOCOL[key]
+            for key in (
+                "repetitions",
+                "warmups",
+                "timeout_seconds",
+                "output_limit_bytes",
+                "max_spread_basis_points",
+            )
+        },
         "first_arm": "baseline" if identity["block"] % 2 == 0 else "candidate",
         "arms": {
             "baseline": {**arm, "argv": [str(binary), str(workload), "normal"]},
@@ -454,13 +513,17 @@ def retain_envelope(
     prefix = f"{case}-{mode}"
     spec = load(directory / prefix / "plan.json")
     record = {
-        "schema_version": 1, "experiment_id": f"limma-named-{case}-{mode}-v1",
-        "record_mode": "prospective", "definition": definition(directory, identity, case, mode),
+        "schema_version": 1,
+        "experiment_id": f"limma-named-{case}-{mode}-v1",
+        "record_mode": "prospective",
+        "definition": definition(directory, identity, case, mode),
         "run_id": spec["run_id"],
         "attempt": {
-            "id": spec["attempt_id"], "observed_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "execution_status": "passed" if control_matches(
-                mode, load(directory / prefix / "raw.json")) else "failed",
+            "id": spec["attempt_id"],
+            "observed_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "execution_status": "passed"
+            if control_matches(mode, load(directory / prefix / "raw.json"))
+            else "failed",
             "scientific_status": "not_assessed",
             "publication_status": "not_published",
             "evidence": [
@@ -485,7 +548,11 @@ def retain_envelope(
             ],
         },
         "diagrams": {
-            name: {"role": name, "retention": "held", "reason": "No diagram rendered by this workload."}
+            name: {
+                "role": name,
+                "retention": "held",
+                "reason": "No diagram rendered by this workload.",
+            }
             for name in ("bpmn", "mermaid", "erd")
         },
     }
@@ -493,9 +560,7 @@ def retain_envelope(
     write(directory / prefix / "verification.json", research.verify_artifacts(record, directory))
 
 
-def collect(
-    root: Path, directory: Path, tools: Path, pin: dict[str, Any], block: int
-) -> None:
+def collect(root: Path, directory: Path, tools: Path, pin: dict[str, Any], block: int) -> None:
     identity = hosted_identity(block)
     actual = command(["git", "rev-parse", "HEAD"], root).decode("ascii").strip()
     if actual != identity["source_revision"]:
@@ -508,16 +573,34 @@ def collect(
     write(directory / "producer-pin.json", pin)
     write(directory / "protocol.json", PROTOCOL)
     write(directory / "source.json", source)
-    write(directory / "oracle.json", {
-        "reference_source_revision": pin["oracle_source_revision"],
-        "files": frozen, "test": ORACLE_TEST, "fresh_R_execution": False,
-    })
+    write(
+        directory / "oracle.json",
+        {
+            "reference_source_revision": pin["oracle_source_revision"],
+            "files": frozen,
+            "test": ORACLE_TEST,
+            "fresh_R_execution": False,
+        },
+    )
     write(directory / "environment.json", environment)
     (directory / "workflow.yml").write_bytes(read_bytes(root / WORKFLOW))
-    qualified = command([
-        "cargo", "+1.95.0", "test", "--locked", "--release", "--test", "named_consumer",
-        ORACLE_TEST, "--", "--exact", "--nocapture",
-    ], root, timeout=300)
+    qualified = command(
+        [
+            "cargo",
+            "+1.95.0",
+            "test",
+            "--locked",
+            "--release",
+            "--test",
+            "named_consumer",
+            ORACLE_TEST,
+            "--",
+            "--exact",
+            "--nocapture",
+        ],
+        root,
+        timeout=300,
+    )
     (directory / "qualification.log").write_bytes(qualified)
     if b"1 passed; 0 failed;" not in qualified:
         raise ValueError("independent_reference_test_not_executed")
@@ -526,7 +609,10 @@ def collect(
         for case in CASES:
             oracle = engine.run_bounded(
                 [str(binary), str(root / "tests-validation/fresh-reference" / case), "normal"],
-                env=PROTOCOL["env"], cwd=str(root), timeout=2, limit=65536,
+                env=PROTOCOL["env"],
+                cwd=str(root),
+                timeout=2,
+                limit=65536,
             )
             if not oracle:
                 raise ValueError("empty_oracle")
@@ -541,8 +627,10 @@ def collect(
                 write(destination / "raw.json", raw)
                 controls[f"{case}/{mode}"] = control_matches(mode, raw)
                 evaluation = engine.evaluate_blocks(
-                    [(plan, raw)], context_sha256=plan["context_sha256"],
-                    budget_basis_points=PROTOCOL["budget_basis_points"], expected_pairs=6,
+                    [(plan, raw)],
+                    context_sha256=plan["context_sha256"],
+                    budget_basis_points=PROTOCOL["budget_basis_points"],
+                    expected_pairs=6,
                 )
                 write(destination / "evaluation.json", evaluation)
                 retain_envelope(directory, identity, case, mode, research)
@@ -561,12 +649,19 @@ def aggregate(
     identity = hosted_identity()
     groups: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] = {}
     missing: list[int] = []
-    if command(["git", "rev-parse", "HEAD"], root).decode("ascii").strip() != identity["source_revision"]:
+    if (
+        command(["git", "rev-parse", "HEAD"], root).decode("ascii").strip()
+        != identity["source_revision"]
+    ):
         raise ValueError("aggregation_checkout_mismatch")
     jobs = provider_jobs(identity, output)
     write(output / "provider-jobs.json", jobs)
-    if any(path.name not in {f"block-{block}" for block in PROTOCOL["blocks"]}
-           or path.is_symlink() or not path.is_dir() for path in directory.iterdir()):
+    if any(
+        path.name not in {f"block-{block}" for block in PROTOCOL["blocks"]}
+        or path.is_symlink()
+        or not path.is_dir()
+        for path in directory.iterdir()
+    ):
         raise ValueError("unexpected_block_artifact")
     with inherited(tools, pin) as (engine, research):
         for block in PROTOCOL["blocks"]:
@@ -574,18 +669,27 @@ def aggregate(
             if not (folder / "block.json").is_file():
                 missing.append(block)
                 continue
-            assignment = {**identity, "block": block, "runner_name": jobs[block]["runner_name"],
-                          "job_name": jobs[block]["name"]}
+            assignment = {
+                **identity,
+                "block": block,
+                "runner_name": jobs[block]["runner_name"],
+                "job_name": jobs[block]["name"],
+            }
             if load(folder / "block.json") != assignment:
                 raise ValueError("stale_or_wrong_block")
-            if load(folder / "producer-pin.json") != pin or load(folder / "protocol.json") != PROTOCOL:
+            if (
+                load(folder / "producer-pin.json") != pin
+                or load(folder / "protocol.json") != PROTOCOL
+            ):
                 raise ValueError("wrong_inherited_protocol")
             if load(folder / "source.json") != source_snapshot(root):
                 raise ValueError("wrong_source_snapshot")
             oracle = load(folder / "oracle.json")
             if oracle != {
                 "reference_source_revision": pin["oracle_source_revision"],
-                "files": frozen_oracle(root, pin), "test": ORACLE_TEST, "fresh_R_execution": False,
+                "files": frozen_oracle(root, pin),
+                "test": ORACLE_TEST,
+                "fresh_R_execution": False,
             }:
                 raise ValueError("wrong_oracle_recipe")
             if read_bytes(folder / "workflow.yml") != read_bytes(root / WORKFLOW):
@@ -617,7 +721,8 @@ def aggregate(
                     ):
                         raise ValueError("wrong_research_identity")
                     expected_evidence = [
-                        reference(folder, name, role) for name, role in (
+                        reference(folder, name, role)
+                        for name, role in (
                             ("block.json", "hosted-assignment"),
                             ("qualification.log", "independent-reference-replay"),
                             ("producer-pin.json", "received-producer-pin"),
@@ -625,13 +730,16 @@ def aggregate(
                         )
                     ]
                     expected_outputs = [
-                        reference(folder, f"{case}-{mode}/{name}", role) for name, role in (
+                        reference(folder, f"{case}-{mode}/{name}", role)
+                        for name, role in (
                             ("raw.json", "raw-observations"),
                             ("evaluation.json", "advisory-evaluation"),
                         )
                     ]
-                    if (record["attempt"]["evidence"] != expected_evidence
-                            or record["attempt"]["outputs"] != expected_outputs):
+                    if (
+                        record["attempt"]["evidence"] != expected_evidence
+                        or record["attempt"]["outputs"] != expected_outputs
+                    ):
                         raise ValueError("partial_or_wrong_artifact_inventory")
                     research.verify_artifacts(record, folder)
                     raw = load(child / "raw.json")
@@ -643,15 +751,22 @@ def aggregate(
         results: dict[str, Any] = {}
         for key, pairs in groups.items():
             results[key] = engine.evaluate_blocks(
-                pairs, context_sha256=pairs[0][0]["context_sha256"],
-                budget_basis_points=PROTOCOL["budget_basis_points"], expected_pairs=6,
+                pairs,
+                context_sha256=pairs[0][0]["context_sha256"],
+                budget_basis_points=PROTOCOL["budget_basis_points"],
+                expected_pairs=6,
             )
         summary: dict[str, Any] = {
-            "schema_version": 1, "identity": identity, "expected_blocks": PROTOCOL["blocks"],
-            "missing_blocks": missing, "comparisons_by_runtime_stratum": results,
+            "schema_version": 1,
+            "identity": identity,
+            "expected_blocks": PROTOCOL["blocks"],
+            "missing_blocks": missing,
+            "comparisons_by_runtime_stratum": results,
             "status": "incomplete" if missing else "collected",
-            "speedup_claim": False, "scientific_admission": False,
-            "acceptance_authorized": False, "producer_authentication_verified": False,
+            "speedup_claim": False,
+            "scientific_admission": False,
+            "acceptance_authorized": False,
+            "producer_authentication_verified": False,
             "durable_retention_verified": False,
             "distinct_provider_runner_assignments_observed": True,
             "statistical_independence_attested": False,
@@ -671,7 +786,6 @@ def aggregate(
         return summary
 
 
-
 def utc_timestamp(value: Any) -> datetime:
     if type(value) is not str or re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", value) is None:
         raise ValueError("invalid_provider_timestamp")
@@ -687,8 +801,8 @@ def window_runs(value: Any) -> list[dict[str, Any]]:
     if (
         type(runs) is not list
         or type(data.get("total_count")) is not int
-        or data["total_count"] != len(runs)
-        or len(runs) > MAX_WINDOW_RUNS
+        or data["total_count"] != len(cast(list[Any], runs))
+        or len(cast(list[Any], runs)) > MAX_WINDOW_RUNS
     ):
         raise ValueError("partial_or_oversized_window_inventory")
     result = cast(list[dict[str, Any]], runs)
@@ -754,7 +868,10 @@ def schedule_decision(
     same_day = [run for run in runs if utc_timestamp(run["created_at"]).date() == day]
     decision["scheduled_cohort_date"] = day.isoformat()
     decision["provider_run_count"] = len(runs)
-    if str(current["run_attempt"]) != identity["run_attempt"] or current["head_sha"] != identity["source_revision"]:
+    if (
+        str(current["run_attempt"]) != identity["run_attempt"]
+        or current["head_sha"] != identity["source_revision"]
+    ):
         raise ValueError("scheduled_provider_identity_mismatch")
     if current["run_attempt"] != 1:
         decision["reason"] = "scheduled_rerun_cannot_replace_original_attempt"
@@ -817,7 +934,11 @@ def cohort_holds(cohort: dict[str, Any]) -> list[str]:
     observed: dict[str, int] = {}
     for key, value in groups.items():
         parts = key.split("/")
-        if len(parts) != 3 or "/".join(parts[:2]) not in expected or re.fullmatch(r"[0-9a-f]{64}", parts[2]) is None:
+        if (
+            len(parts) != 3
+            or "/".join(parts[:2]) not in expected
+            or re.fullmatch(r"[0-9a-f]{64}", parts[2]) is None
+        ):
             holds.add("unexpected_comparison_or_runtime")
             continue
         name = "/".join(parts[:2])
@@ -836,7 +957,7 @@ def cohort_holds(cohort: dict[str, Any]) -> list[str]:
             or item.get("attempted_blocks") != 6
             or item.get("observed_pairs") != 6
             or type(summaries) is not list
-            or len(summaries) != 6
+            or len(cast(list[Any], summaries)) != 6
         ):
             holds.add("missing_or_incomparable_blocks")
             continue
@@ -864,9 +985,7 @@ def cohort_holds(cohort: dict[str, Any]) -> list[str]:
     return sorted(holds)
 
 
-def assess_window(
-    inventory: Any, cohorts: dict[str, Any], now: datetime
-) -> dict[str, Any]:
+def assess_window(inventory: Any, cohorts: dict[str, Any], now: datetime) -> dict[str, Any]:
     """A retrospective assessment cannot manufacture elapsed time or omit failed days."""
     if now.tzinfo is None or now.utcoffset() != timedelta(0):
         raise ValueError("window_clock_must_be_utc")
@@ -881,13 +1000,22 @@ def assess_window(
     qualified_days: set[str] = set()
     rows: list[dict[str, Any]] = []
     anchor = cohorts.get(str(runs[0]["id"])) if runs else None
-    anchor_maintenance = anchor.get("maintenance") if type(anchor) is dict else None
+    anchor_maintenance = (
+        cast(dict[str, Any], anchor).get("maintenance") if type(anchor) is dict else None
+    )
     anchor_closure = (
-        anchor_maintenance.get("closure") if type(anchor_maintenance) is dict else None
+        cast(dict[str, Any], anchor_maintenance).get("closure")
+        if type(anchor_maintenance) is dict
+        else None
+    )
+    anchor_comparisons = (
+        cast(dict[str, Any], anchor).get("comparisons_by_runtime_stratum")
+        if type(anchor) is dict
+        else None
     )
     anchor_contexts = (
-        sorted(anchor["comparisons_by_runtime_stratum"])
-        if type(anchor) is dict and type(anchor.get("comparisons_by_runtime_stratum")) is dict
+        sorted(cast(dict[str, Any], anchor_comparisons))
+        if type(anchor_comparisons) is dict
         else None
     )
     source = runs[0]["head_sha"] if runs else None
@@ -931,14 +1059,15 @@ def assess_window(
                 ):
                     holds.add("wrong_window_or_observation_time")
                 closure = binding.get("closure")
+                required_closure = {"producer_pin", "protocol", "oracle", "source"}
                 if (
                     type(closure) is not dict
-                    or set(closure) != {"producer_pin", "protocol", "oracle", "source"}
+                    or set(cast(dict[str, Any], closure)) != required_closure
                     or any(
                         type(value) is not str or re.fullmatch(r"[0-9a-f]{64}", value) is None
                         for value in cast(dict[str, Any], closure).values()
                     )
-                    or closure.get("protocol") != digest(canonical(PROTOCOL))
+                    or cast(dict[str, Any], closure).get("protocol") != digest(canonical(PROTOCOL))
                 ):
                     holds.add("missing_or_incompatible_runtime_closure")
                 elif anchor_closure is None or closure != anchor_closure:
@@ -949,13 +1078,15 @@ def assess_window(
             ):
                 holds.add("runtime_stratum_drift")
             holds.update(cohort_holds(item))
-        rows.append({
-            "run_id": str(run["id"]),
-            "run_attempt": run["run_attempt"],
-            "day": day,
-            "expected_blocks": PROTOCOL["blocks"],
-            "holds": sorted(holds),
-        })
+        rows.append(
+            {
+                "run_id": str(run["id"]),
+                "run_attempt": run["run_attempt"],
+                "day": day,
+                "expected_blocks": PROTOCOL["blocks"],
+                "holds": sorted(holds),
+            }
+        )
         if not holds:
             qualified_days.add(day)
     duplicates = {day: ids for day, ids in observed_days.items() if len(ids) > 1}
@@ -1011,7 +1142,7 @@ def window_operation(operation: str, output: Path, input_directory: Path | None)
         return 0
     if operation == "admit":
         event = os.environ.get("GITHUB_EVENT_NAME", "")
-        inventory = (
+        inventory: dict[str, Any] = (
             window_inventory(output)
             if event == "schedule" and WINDOW_START <= now < WINDOW_END
             else {"total_count": 0, "workflow_runs": []}
@@ -1079,7 +1210,11 @@ def main() -> int:
                     return 1
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         if args.output is not None and args.output.is_dir():
-            failure = {"status": "failed", "reason": type(error).__name__, "acceptance_authorized": False}
+            failure = {
+                "status": "failed",
+                "reason": type(error).__name__,
+                "acceptance_authorized": False,
+            }
             target = args.output / "failure.json"
             if not target.exists():
                 write(target, failure)

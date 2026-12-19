@@ -94,8 +94,9 @@ fn workload(input: &Path, mode: &str) -> Result<(Vec<u8>, Duration), Box<dyn Err
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.len() != 2 {
-        return Err("usage: benchmark_named FIXTURE_DIR normal|slowdown|wrong-output|skipped-work"
-            .into());
+        return Err(
+            "usage: benchmark_named FIXTURE_DIR normal|slowdown|wrong-output|skipped-work".into(),
+        );
     }
     let mode = args[1].to_str().ok_or("invalid control encoding")?;
     let (output, delay) = workload(Path::new(&args[0]), mode)?;
@@ -125,7 +126,10 @@ mod tests {
             )
             .unwrap();
             let mut reader = csv::Reader::from_reader(raw.as_slice());
-            assert_eq!(reader.headers().unwrap().iter().collect::<Vec<_>>(), COLUMNS);
+            assert_eq!(
+                reader.headers().unwrap().iter().collect::<Vec<_>>(),
+                COLUMNS
+            );
             let records: Vec<_> = reader.records().map(Result::unwrap).collect();
             assert_eq!(records.len(), 192);
             assert_eq!(records.len(), expected.rows.len());
