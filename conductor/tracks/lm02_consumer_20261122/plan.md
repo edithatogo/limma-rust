@@ -335,3 +335,41 @@ Actual hosted Ruff/Pyright/coverage, full Strict,
 installed-native-hook replay, six-block collection and receiving-main remain
 required on the integrated candidate. These tests do not substitute invented
 timestamps for observed elapsed maturity.
+
+### 19 December — bounded package reconstruction and named receiving
+
+- [~] Add actual package reconstruction and complete named receiving to the
+  existing [Strict CI workflow](../../../.github/workflows/ci.yml).
+- [ ] Receive current-candidate Strict/native-hook, package-job and independent
+  review results, then record the actual receiving-main artifact identities.
+
+The `Packaged named consumer` job uses Cargo's native packaging verification
+with the existing Rust 1.95.0 compiler, locked dependencies and standard
+Ubuntu 24.04 runner. After one locked dependency fetch, two separate clean
+target directories each build and verify a `limma-core-0.1.0.crate` with
+`cargo package --frozen`. Their source archives and member SHA-256 inventories
+must be byte-identical. Each archive's VCS metadata must name the actual clean
+checkout; separate source/index hashes and before/after checks bind that
+claim to the observed source files.
+
+Each reconstructed package executes the existing exact named independent-R
+fixture test. The job requires one actual passing test, then builds the
+existing `export_named` example from each reconstructed package. Complete and
+missing cases preserve all rows, every CSV field and all metadata. Eight
+byte comparisons check both files from both cases and both package builds
+against a third, separately built source exporter. No new numerical oracle,
+fixture, tolerance, core dependency or package name is introduced.
+
+The job retains both original source archives, member/output/source hashes,
+compiler and provider identities, command logs, comparison rows and the final
+exit code for thirty days, including partial failed attempts. A success
+statement is written only after every comparison and source-stability check
+passes. Ordinary hosted receiving remains required; source inspection alone
+does not establish execution.
+
+This is package reconstruction and reproducible synthetic output evidence.
+It does not publish to a registry or qualify bit-identical compiled binaries,
+a real dependency/reference update, rollback, fresh R execution, speedup,
+production use, owner devices or scientific admission. The inherited
+performance pin, measurement workflow, fourteen-day observation calendar and
+all existing maturity/stratum holds remain unchanged.
