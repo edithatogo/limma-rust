@@ -266,23 +266,69 @@ jobs:
           import os
           import sys
           import tarfile
+          from pathlib import Path, PurePosixPath
 
+          root = Path(os.environ["GITHUB_WORKSPACE"])
+          tracked = set()
+          for line in Path(sys.argv[1]).with_name("source-index.txt").read_text().splitlines():
+              index, path = line.split("\t", 1)
+              mode, blob, stage = index.split()
+              if stage != "0":
+                  raise SystemExit("Unmerged source index")
+              if mode in {"100644", "100755"}:
+                  tracked.add(path)
+              elif (mode, path) != ("160000", ".agents/plugins/conductor"):
+                  raise SystemExit("Unexpected nonregular source index entry")
+          seen, covered = set(), set()
+          prefix = "limma-core-0.1.0/"
+          total_bytes = 0
           with tarfile.open(sys.argv[1], "r:gz") as archive:
               source = archive.extractfile("limma-core-0.1.0/.cargo_vcs_info.json")
               if source is None:
                   raise SystemExit("Package source identity is unavailable")
               with source:
                   vcs = json.load(source)
-              if vcs["git"]["sha1"] != os.environ["GITHUB_SHA"] or vcs["git"].get("dirty", False):
+              if (vcs["git"]["sha1"] != os.environ["GITHUB_SHA"]
+                  or vcs["git"].get("dirty", False) or vcs.get("path_in_vcs") != ""):
                   raise SystemExit("Package source identity does not match the clean checkout")
               for member in archive:
-                  if not member.isfile():
-                      raise SystemExit("Nonregular package member")
+                  if not member.isfile() or not member.name.startswith(prefix):
+                      raise SystemExit("Nonregular member or unexpected package root")
+                  relative = member.name[len(prefix):]
+                  path = PurePosixPath(relative)
+                  if (not relative or path.is_absolute() or ".." in path.parts
+                      or str(path) != relative or relative in seen):
+                      raise SystemExit("Noncanonical or duplicate package member")
+                  seen.add(relative)
+                  total_bytes += member.size
+                  if total_bytes > 64 * 1024 * 1024 or len(seen) > 4096:
+                      raise SystemExit("Package exceeds qualification byte/member budget")
                   stream = archive.extractfile(member)
                   if stream is None:
                       raise SystemExit("Missing package member")
                   with stream:
-                      print(hashlib.file_digest(stream, "sha256").hexdigest(), member.size, member.name)
+                      digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                  print(digest, member.size, member.name)
+                  if relative not in {".cargo_vcs_info.json", "Cargo.toml"}:
+                      source_name = "Cargo.toml" if relative == "Cargo.toml.orig" else relative
+                      source_path = root / source_name
+                      if (source_name not in tracked or source_name in covered
+                          or source_path.is_symlink() or not source_path.is_file()):
+                          raise SystemExit("Untracked, repeated or linked package source")
+                      with source_path.open("rb") as source:
+                          if digest != hashlib.file_digest(source, "sha256").hexdigest():
+                              raise SystemExit("Package/source byte mismatch: " + relative)
+                      covered.add(source_name)
+              if covered != tracked or not {".cargo_vcs_info.json", "Cargo.toml"} <= seen:
+                  raise SystemExit("Incomplete package/source closure")
+          Path(sys.argv[1]).with_suffix(".source-binding.json").write_text(json.dumps({
+              "tracked_regular_files": len(tracked), "matched_source_files": len(covered),
+              "package_members": len(seen), "expanded_bytes": total_bytes,
+              "generated_exceptions": [".cargo_vcs_info.json", "Cargo.toml"],
+              "manifest_original_matches_source": True,
+              "status": "source_bytes_verified",
+              "scientific_admission": False,
+          }, indent=2) + "\n")
           PYTHON
             CARGO_TARGET_DIR="$target" cargo +1.95.0 test \
               --manifest-path "$package/Cargo.toml" --frozen --release --test named_consumer \
