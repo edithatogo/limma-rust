@@ -288,7 +288,7 @@ jobs:
               --manifest-path "$package/Cargo.toml" --frozen --release --test named_consumer \
               named_results_preserve_full_reference_universe_and_scaled_uncertainty \
               -- --exact --nocapture 2>&1 | tee "$out/$build-reference.log"
-            rg --fixed-strings 'test result: ok. 1 passed; 0 failed;' "$out/$build-reference.log"
+            grep -F 'test result: ok. 1 passed; 0 failed;' "$out/$build-reference.log"
             CARGO_TARGET_DIR="$target" cargo +1.95.0 build \
               --manifest-path "$package/Cargo.toml" --frozen --release --example export_named \
               2>&1 | tee "$out/$build-export-build.log"
