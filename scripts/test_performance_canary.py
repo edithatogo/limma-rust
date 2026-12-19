@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from collections.abc import Iterator
 from contextlib import contextmanager, redirect_stderr
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -514,6 +515,366 @@ class CohortTests(unittest.TestCase):
                 ):
                     self.assertEqual(p.main(), 0)
                     collect.assert_called_once()
+
+
+
+def window_fixture(days: int = 14) -> tuple[dict[str, Any], dict[str, Any]]:
+    runs: list[dict[str, Any]] = []
+    cohorts: dict[str, Any] = {}
+    for day in range(days):
+        created = p.WINDOW_START + timedelta(days=day, hours=3, minutes=17)
+        run = {
+            "id": 1000 + day,
+            "run_attempt": 1,
+            "head_sha": REVISION,
+            "event": "schedule",
+            "head_branch": "main",
+            "path": p.WORKFLOW,
+            "status": "completed",
+            "conclusion": "success",
+            "created_at": created.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        runs.append(run)
+        comparisons: dict[str, Any] = {}
+        for case in p.CASES:
+            for mode in p.MODES:
+                wrong = mode in {"wrong-output", "skipped-work"}
+                classification = (
+                    "inconclusive" if wrong
+                    else "regression_signal" if mode == "slowdown"
+                    else "within_budget_signal"
+                )
+                comparisons[f"{case}/{mode}/{'e' * 64}"] = {
+                    "schema_version": 1,
+                    "classification": classification,
+                    "expected_pairs": 6,
+                    "attempted_blocks": 6,
+                    "observed_pairs": 6,
+                    "usable_pairs": 0 if wrong else 6,
+                    "budget_basis_points": 500,
+                    "block_summaries": [
+                        {"rejection_reasons": ["stdout_oracle_mismatch"] if wrong else []}
+                        for _ in range(6)
+                    ],
+                }
+        cohorts[str(run["id"])] = {
+            "schema_version": 1,
+            "identity": {
+                **IDENTITY,
+                "run_id": str(run["id"]),
+            },
+            "expected_blocks": [0, 1, 2, 3, 4, 5],
+            "missing_blocks": [],
+            "status": "collected",
+            "distinct_provider_runner_assignments_observed": True,
+            "comparisons_by_runtime_stratum": comparisons,
+            "maintenance": {
+                "window": copy.deepcopy(p.WINDOW_POLICY),
+                "event": "schedule",
+                "observed_at": (created + timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "closure": {
+                    "producer_pin": "b" * 64,
+                    "protocol": p.digest(p.canonical(p.PROTOCOL)),
+                    "oracle": "c" * 64,
+                    "source": "d" * 64,
+                },
+            },
+        }
+    return {"total_count": len(runs), "workflow_runs": runs}, cohorts
+
+
+class WindowTests(unittest.TestCase):
+    def test_fourteen_day_receipt_keeps_all_days_and_separate_admission_holds(self) -> None:
+        inventory, cohorts = window_fixture()
+        result = p.assess_window(inventory, cohorts, p.WINDOW_END)
+        self.assertEqual(result["status"], "observation_window_complete")
+        self.assertEqual(result["distinct_observation_days"], 14)
+        self.assertEqual(len(result["qualified_distinct_days"]), 14)
+        self.assertEqual(result["missing_elapsed_dates"], [])
+        self.assertEqual(result["pending_dates"], [])
+        self.assertFalse(result["durable_retention_verified"])
+        self.assertFalse(result["scientific_admission"])
+        self.assertFalse(result["frontier_maturity_certified"])
+        self.assertEqual(result["source_anchor_run_id"], "1000")
+        self.assertTrue(all(row["expected_blocks"] == list(range(6)) for row in result["observations"]))
+        self.assertIn("new prospective window", result["rollback"])
+
+    def test_ten_days_do_not_manufacture_fourteen_elapsed_days(self) -> None:
+        inventory, cohorts = window_fixture(10)
+        result = p.assess_window(
+            inventory, cohorts, p.WINDOW_START + timedelta(days=10, hours=1)
+        )
+        self.assertEqual(len(result["qualified_distinct_days"]), 10)
+        self.assertIn("fourteen_day_window_not_elapsed", result["holds"])
+        self.assertEqual(result["status"], "held")
+        self.assertEqual(len(result["pending_dates"]), 4)
+        empty = p.assess_window(
+            {"total_count": 0, "workflow_runs": []}, {}, p.WINDOW_START - timedelta(seconds=1)
+        )
+        self.assertIn("initial_scheduled_source_closure_unavailable", empty["holds"])
+        self.assertEqual(empty["source_anchor_run_id"], None)
+
+    def test_same_day_repetitions_missing_dates_and_budget_cannot_disappear(self) -> None:
+        inventory, cohorts = window_fixture()
+        for run in inventory["workflow_runs"]:
+            run["created_at"] = "2026-12-20T03:17:00Z"
+            cohorts[str(run["id"])]["maintenance"]["observed_at"] = "2026-12-20T04:00:00Z"
+        result = p.assess_window(inventory, cohorts, p.WINDOW_END)
+        self.assertEqual(result["distinct_observation_days"], 1)
+        self.assertEqual(len(result["qualified_distinct_days"]), 1)
+        self.assertEqual(len(result["missing_elapsed_dates"]), 13)
+        self.assertIn("same_day_repeats_cannot_add_maturity", result["holds"])
+        self.assertIn("fewer_than_ten_distinct_qualified_days", result["holds"])
+        extra = copy.deepcopy(inventory["workflow_runs"][-1])
+        extra["id"] = 9999
+        inventory["workflow_runs"].append(extra)
+        inventory["total_count"] += 1
+        self.assertIn(
+            "scheduled_cohort_budget_exceeded",
+            p.assess_window(inventory, cohorts, p.WINDOW_END)["holds"],
+        )
+
+    def test_failures_reruns_expiry_and_missing_blocks_are_retained(self) -> None:
+        inventory, cohorts = window_fixture()
+        inventory["workflow_runs"][1]["conclusion"] = "failure"
+        inventory["workflow_runs"][2]["run_attempt"] = 2
+        cohorts.pop("1003")
+        cohorts["1004"]["missing_blocks"] = [5]
+        cohorts["1004"]["status"] = "incomplete"
+        cohorts["1005"]["distinct_provider_runner_assignments_observed"] = False
+        inventory["workflow_runs"].pop()
+        inventory["total_count"] -= 1
+        result = p.assess_window(inventory, cohorts, p.WINDOW_END)
+        self.assertEqual(len(result["observations"]), 13)
+        self.assertEqual(result["missing_elapsed_dates"], ["2027-01-02"])
+        reasons = {reason for row in result["observations"] for reason in row["holds"]}
+        self.assertIn("provider_run_failed_missing_or_incomplete", reasons)
+        self.assertIn("scheduled_rerun_not_an_original_observation", reasons)
+        self.assertIn("missing_or_expired_cohort_artifact", reasons)
+        self.assertIn("missing_or_changed_six_block_family", reasons)
+        self.assertEqual(result["status"], "held")
+
+    def test_source_runtime_producer_and_oracle_drift_do_not_reset_the_window(self) -> None:
+        for field in ("producer_pin", "protocol", "oracle", "source", "runtime", "revision"):
+            with self.subTest(field=field):
+                inventory, cohorts = window_fixture()
+                changed = cohorts["1001"]
+                if field == "runtime":
+                    key, value = changed["comparisons_by_runtime_stratum"].popitem()
+                    changed["comparisons_by_runtime_stratum"][key[:-64] + "f" * 64] = value
+                elif field == "revision":
+                    inventory["workflow_runs"][1]["head_sha"] = "f" * 40
+                    changed["identity"]["source_revision"] = "f" * 40
+                else:
+                    changed["maintenance"]["closure"][field] = "f" * 64
+                result = p.assess_window(inventory, cohorts, p.WINDOW_END)
+                self.assertTrue(result["observations"][1]["holds"])
+                self.assertEqual(result["source_anchor_run_id"], "1000")
+                self.assertEqual(result["status"], "held")
+        inventory, cohorts = window_fixture()
+        cohorts.pop("1000")
+        result = p.assess_window(inventory, cohorts, p.WINDOW_END)
+        self.assertEqual(result["source_anchor_run_id"], "1000")
+        self.assertIn("initial_scheduled_source_closure_unavailable", result["holds"])
+
+    def test_noisy_split_and_wrong_control_receipts_remain_inconclusive(self) -> None:
+        changes: list[tuple[str, Any]] = [
+            ("classification", "inconclusive"),
+            ("expected_pairs", 5),
+            ("attempted_blocks", 5),
+            ("observed_pairs", 5),
+            ("usable_pairs", 5),
+            ("block_summaries", [{"rejection_reasons": ["within_block_spread"]}] * 6),
+        ]
+        for field, value in changes:
+            with self.subTest(field=field):
+                _, cohorts = window_fixture(1)
+                cohort = cohorts["1000"]
+                cohort["comparisons_by_runtime_stratum"][f"complete/normal/{'e' * 64}"][field] = value
+                self.assertTrue(p.cohort_holds(cohort))
+        _, cohorts = window_fixture(1)
+        original = cohorts["1000"]
+        for change in ("none", "unknown", "split", "invalid", "rejection", "missing"):
+            cohort = copy.deepcopy(original)
+            comparisons = cohort["comparisons_by_runtime_stratum"]
+            if change == "none":
+                cohort["comparisons_by_runtime_stratum"] = None
+            elif change == "unknown":
+                comparisons["unexpected"] = {}
+            elif change == "split":
+                comparisons[f"complete/normal/{'f' * 64}"] = comparisons[f"complete/normal/{'e' * 64}"]
+            elif change == "invalid":
+                comparisons[f"complete/normal/{'e' * 64}"] = []
+            elif change == "rejection":
+                comparisons[f"complete/wrong-output/{'e' * 64}"]["usable_pairs"] = 6
+            else:
+                comparisons.pop(f"complete/normal/{'e' * 64}")
+            with self.subTest(change=change):
+                self.assertTrue(p.cohort_holds(cohort))
+
+    def test_wrong_window_identity_closure_and_timestamps_are_held(self) -> None:
+        for change in ("identity", "binding", "window", "event", "time", "closure", "digest"):
+            with self.subTest(change=change):
+                inventory, cohorts = window_fixture(1)
+                cohort = cohorts["1000"]
+                if change == "identity":
+                    cohort["identity"]["run_id"] = "old"
+                elif change == "binding":
+                    cohort.pop("maintenance")
+                elif change == "window":
+                    cohort["maintenance"]["window"] = {}
+                elif change == "event":
+                    cohort["maintenance"]["event"] = "workflow_dispatch"
+                elif change == "time":
+                    cohort["maintenance"]["observed_at"] = "bad"
+                elif change == "closure":
+                    cohort["maintenance"]["closure"] = None
+                else:
+                    cohort["maintenance"]["closure"]["oracle"] = "bad"
+                result = p.assess_window(inventory, cohorts, p.WINDOW_END)
+                self.assertTrue(result["observations"][0]["holds"])
+        inventory, cohorts = window_fixture(1)
+        with self.assertRaisesRegex(ValueError, "future"):
+            p.assess_window(inventory, cohorts, p.WINDOW_START)
+        with self.assertRaisesRegex(ValueError, "utc"):
+            p.assess_window(inventory, cohorts, datetime(2027, 1, 3))
+
+    def test_provider_inventory_is_complete_bounded_and_owned(self) -> None:
+        inventory, _ = window_fixture(1)
+        self.assertEqual(len(p.window_runs(inventory)), 1)
+        for invalid in ([], {}, {"total_count": True, "workflow_runs": []},
+                        {"total_count": 2, "workflow_runs": inventory["workflow_runs"]}):
+            with self.assertRaises(ValueError):
+                p.window_runs(invalid)
+        for key, value in (
+            ("id", True), ("id", 0), ("run_attempt", 0), ("event", "push"),
+            ("head_branch", "other"), ("path", "other.yml"), ("head_sha", "0" * 40),
+            ("created_at", "2027-01-03T03:17:00Z"),
+        ):
+            changed = copy.deepcopy(inventory)
+            changed["workflow_runs"][0][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                p.window_runs(changed)
+        duplicate = copy.deepcopy(inventory)
+        duplicate["workflow_runs"] *= 2
+        duplicate["total_count"] = 2
+        with self.assertRaises(ValueError):
+            p.window_runs(duplicate)
+        with patch.object(p, "MAX_WINDOW_RUNS", 0), self.assertRaises(ValueError):
+            p.window_runs(inventory)
+        for value in ("bad", None, "2026-99-99T00:00:00Z"):
+            with self.assertRaises(ValueError):
+                p.utc_timestamp(value)
+
+    def test_schedule_is_finite_and_same_day_reruns_do_not_add_cohorts(self) -> None:
+        inventory, _ = window_fixture(1)
+        identity = {**IDENTITY, "run_id": "1000"}
+        now = p.WINDOW_START + timedelta(hours=4)
+        self.assertTrue(p.schedule_decision("schedule", identity, inventory, now)["collect"])
+        for event in ("pull_request", "push", "workflow_dispatch"):
+            self.assertTrue(p.schedule_decision(event, identity, {}, p.WINDOW_END)["collect"])
+        self.assertFalse(p.schedule_decision("schedule", identity, {}, p.WINDOW_START - timedelta(seconds=1))["collect"])
+        expired = p.schedule_decision("schedule", identity, {}, p.WINDOW_END)
+        self.assertFalse(expired["collect"])
+        self.assertTrue(expired["assess"])
+        for later in (p.WINDOW_END + timedelta(days=1), datetime(2028, 1, 3, tzinfo=UTC)):
+            later_decision = p.schedule_decision("schedule", identity, {}, later)
+            self.assertFalse(later_decision["collect"])
+            self.assertFalse(later_decision["assess"])
+            for event in ("pull_request", "push", "workflow_dispatch"):
+                ordinary = p.schedule_decision(event, identity, {}, later)
+                self.assertTrue(ordinary["collect"])
+                self.assertFalse(ordinary["assess"])
+        self.assertFalse(p.schedule_decision(
+            "schedule", identity, inventory, now + timedelta(days=1))["collect"])
+        duplicate = copy.deepcopy(inventory["workflow_runs"][0])
+        duplicate["id"] = 1001
+        inventory["workflow_runs"].append(duplicate)
+        inventory["total_count"] = 2
+        self.assertFalse(p.schedule_decision(
+            "schedule", {**identity, "run_id": "1001"}, inventory, now)["collect"])
+        inventory["workflow_runs"][0]["run_attempt"] = 2
+        self.assertFalse(p.schedule_decision(
+            "schedule", {**identity, "run_attempt": "2"}, inventory, now)["collect"])
+        for args in (
+            ("unknown", identity, {}, now),
+            ("schedule", identity, inventory, datetime(2026, 12, 20)),
+            ("schedule", {**identity, "run_id": "999"}, inventory, now),
+            ("schedule", identity, inventory, now),
+        ):
+            with self.assertRaises(ValueError):
+                p.schedule_decision(*args)
+
+    def test_inventory_observation_and_window_cli_use_bounded_native_outputs(self) -> None:
+        inventory, cohorts = window_fixture()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with patch.dict(os.environ, {**HOSTED, "GITHUB_TOKEN": "fixture-token"}, clear=True):
+                observed = root / "observed"
+                observed.mkdir()
+                with patch.object(p, "urlopen", return_value=io.BytesIO(p.canonical(inventory))) as request:
+                    self.assertEqual(p.window_inventory(observed), inventory)
+                    self.assertIn("created=2026-12-20..2027-01-02", request.call_args.args[0].full_url)
+                    self.assertEqual(len((observed / "artifact-requests.tsv").read_text().splitlines()), 14)
+                with patch.dict(os.environ, {"GITHUB_TOKEN": ""}), self.assertRaises(ValueError):
+                    p.window_inventory(observed)
+                with (
+                    patch.object(p, "MAX_FILE", 1),
+                    patch.object(p, "urlopen", return_value=io.BytesIO(b"oversized")),
+                    self.assertRaises(ValueError),
+                ):
+                    p.window_inventory(observed)
+            for key, cohort in cohorts.items():
+                folder = observed / f"run-{key}"
+                folder.mkdir()
+                p.write(folder / "cohort.json", cohort)
+            output = root / "assessment"
+            output.mkdir()
+            with patch.object(p, "datetime") as clock:
+                clock.now.return_value = p.WINDOW_END
+                clock.strptime.side_effect = datetime.strptime
+                self.assertEqual(p.window_operation("assess-window", output, observed), 0)
+            self.assertTrue((output / "window-assessment.json").is_file())
+            (observed / "run-1001/cohort.json").write_bytes(b"bad")
+            held = root / "held"
+            held.mkdir()
+            with patch.object(p, "datetime") as clock:
+                clock.now.return_value = p.WINDOW_END
+                clock.strptime.side_effect = datetime.strptime
+                self.assertEqual(p.window_operation("assess-window", held, observed), 1)
+            with self.assertRaises(ValueError):
+                p.window_operation("assess-window", root, None)
+            with patch.object(p, "window_inventory") as fetch:
+                self.assertEqual(p.window_operation("window-inventory", root, None), 0)
+                fetch.assert_called_once_with(root)
+
+    def test_admission_outputs_assessment_even_without_a_received_producer_pin(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            github_output = root / "github-output"
+            env = {**HOSTED, "GITHUB_EVENT_NAME": "schedule", "GITHUB_OUTPUT": str(github_output)}
+            with patch.dict(os.environ, env, clear=True), patch.object(p, "datetime") as clock:
+                clock.now.return_value = p.WINDOW_END
+                target = root / "admission"
+                target.mkdir()
+                self.assertEqual(p.window_operation("admit", target, None), 0)
+            self.assertEqual(github_output.read_text(), "collect=false\nassess=true\n")
+            with (
+                patch.object(sys, "argv", ["performance", "admit", "--output", str(root / "cli")]),
+                patch.object(p, "window_operation", return_value=0) as operation,
+            ):
+                self.assertEqual(p.main(), 0)
+                operation.assert_called_once()
+            with (
+                patch.object(sys, "argv", ["performance", "admit"]),
+                redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(p.main(), 1)
+            with (
+                patch.object(sys, "argv", ["performance", "download"]),
+                redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(p.main(), 1)
 
 
 if __name__ == "__main__":

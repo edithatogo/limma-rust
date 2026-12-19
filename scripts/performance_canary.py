@@ -14,11 +14,11 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 PIN_PATH = "conductor/performance-harness.json"
@@ -48,6 +48,23 @@ PROTOCOL: dict[str, Any] = {
     "budget_basis_points": 500,
     "env": {"LANG": "C", "LC_ALL": "C", "RUST_BACKTRACE": "0"},
 }
+
+WINDOW_START = datetime(2026, 12, 20, tzinfo=UTC)
+WINDOW_END = WINDOW_START + timedelta(days=14)
+WINDOW_POLICY: dict[str, Any] = {
+    "schema_version": 1,
+    "id": "lm02-performance-observation-20261220-v1",
+    "start_inclusive": "2026-12-20T00:00:00Z",
+    "end_exclusive": "2027-01-03T00:00:00Z",
+    "calendar": "UTC",
+    "minimum_distinct_observation_days": 10,
+    "maximum_scheduled_cohorts": 14,
+    "expected_blocks_per_cohort": [0, 1, 2, 3, 4, 5],
+    "source_anchor": "earliest_provider_assigned_window_run_including_failures",
+    "automatic_extension": False,
+}
+MAX_WINDOW_RUNS = 64
+
 ORACLE_TEST = "named_results_preserve_full_reference_universe_and_scaled_uncertainty"
 RECIPE_PATHS = (
     "tests/named_consumer.rs",
@@ -638,20 +655,411 @@ def aggregate(
             "durable_retention_verified": False,
             "distinct_provider_runner_assignments_observed": True,
             "statistical_independence_attested": False,
+            "maintenance": {
+                "window": WINDOW_POLICY,
+                "event": os.environ.get("GITHUB_EVENT_NAME", "unknown"),
+                "observed_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "closure": {
+                    "producer_pin": digest(canonical(pin)),
+                    "protocol": digest(canonical(PROTOCOL)),
+                    "oracle": digest(canonical(frozen_oracle(root, pin))),
+                    "source": digest(canonical(source_snapshot(root))),
+                },
+            },
         }
         write(output / "cohort.json", summary)
         return summary
 
 
+
+def utc_timestamp(value: Any) -> datetime:
+    if type(value) is not str or re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", value) is None:
+        raise ValueError("invalid_provider_timestamp")
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+
+
+def window_runs(value: Any) -> list[dict[str, Any]]:
+    """Keep the entire bounded provider inventory, including failures and reruns."""
+    if type(value) is not dict:
+        raise ValueError("invalid_window_inventory")
+    data = cast(dict[str, Any], value)
+    runs = data.get("workflow_runs")
+    if (
+        type(runs) is not list
+        or type(data.get("total_count")) is not int
+        or data["total_count"] != len(runs)
+        or len(runs) > MAX_WINDOW_RUNS
+    ):
+        raise ValueError("partial_or_oversized_window_inventory")
+    result = cast(list[dict[str, Any]], runs)
+    seen: set[int] = set()
+    for run in result:
+        if (
+            type(run) is not dict
+            or type(run.get("id")) is not int
+            or run["id"] <= 0
+            or run["id"] in seen
+            or type(run.get("run_attempt")) is not int
+            or run["run_attempt"] <= 0
+            or run.get("event") != "schedule"
+            or run.get("head_branch") != "main"
+            or run.get("path") != WORKFLOW
+            or re.fullmatch(r"[0-9a-f]{40}", str(run.get("head_sha"))) is None
+            or not str(run["head_sha"]).strip("0")
+            or not WINDOW_START <= utc_timestamp(run.get("created_at")) < WINDOW_END
+        ):
+            raise ValueError("wrong_or_duplicate_window_run")
+        seen.add(run["id"])
+    return sorted(result, key=lambda run: (run["created_at"], run["id"]))
+
+
+def schedule_decision(
+    event: str, identity: dict[str, Any], inventory: Any, now: datetime
+) -> dict[str, Any]:
+    """Admit one original scheduled cohort per UTC day within the fixed window."""
+    if now.tzinfo is None or now.utcoffset() != timedelta(0):
+        raise ValueError("window_clock_must_be_utc")
+    decision: dict[str, Any] = {
+        "schema_version": 1,
+        "window": WINDOW_POLICY,
+        "identity": identity,
+        "event": event,
+        "observed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "collect": False,
+        "assess": False,
+        "reason": "window_not_open",
+        "acceptance_authorized": False,
+    }
+    if event != "schedule":
+        if event not in {"pull_request", "push", "workflow_dispatch"}:
+            raise ValueError("unknown_workflow_event")
+        decision.update(collect=True, reason="ordinary_qualification_not_a_maturity_day")
+        return decision
+    if now >= WINDOW_END:
+        decision.update(
+            assess=now < WINDOW_END + timedelta(days=1),
+            reason="fixed_window_expired",
+        )
+        return decision
+    if now < WINDOW_START:
+        return decision
+    runs = window_runs(inventory)
+    if any(utc_timestamp(run["created_at"]) > now for run in runs):
+        raise ValueError("future_provider_observation")
+    matches = [run for run in runs if str(run["id"]) == identity["run_id"]]
+    if len(matches) != 1:
+        raise ValueError("current_scheduled_run_missing_from_provider")
+    current = matches[0]
+    day = utc_timestamp(current["created_at"]).date()
+    same_day = [run for run in runs if utc_timestamp(run["created_at"]).date() == day]
+    decision["scheduled_cohort_date"] = day.isoformat()
+    decision["provider_run_count"] = len(runs)
+    if str(current["run_attempt"]) != identity["run_attempt"] or current["head_sha"] != identity["source_revision"]:
+        raise ValueError("scheduled_provider_identity_mismatch")
+    if current["run_attempt"] != 1:
+        decision["reason"] = "scheduled_rerun_cannot_replace_original_attempt"
+    elif day != now.date():
+        decision["reason"] = "delayed_schedule_cannot_replace_another_day"
+    elif current["id"] != same_day[0]["id"]:
+        decision["reason"] = "same_day_duplicate_cannot_add_a_cohort"
+    else:
+        decision.update(collect=True, reason="first_scheduled_cohort_for_declared_day")
+    return decision
+
+
+def window_inventory(output: Path) -> dict[str, Any]:
+    hosted_identity()
+    url = (
+        "https://api.github.com/repos/edithatogo/limma-rust/actions/workflows/"
+        "performance-qualification.yml/runs?event=schedule&branch=main"
+        "&created=2026-12-20..2027-01-02&per_page=100"
+    )
+    token = os.environ.get("GITHUB_TOKEN")
+    if not token:
+        raise ValueError("provider_inventory_token_required")
+    request = Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
+    with urlopen(request, timeout=20) as response:
+        raw = response.read(MAX_FILE + 1)
+    if len(raw) > MAX_FILE:
+        raise ValueError("provider_response_limit")
+    (output / "provider-runs.json").write_bytes(raw)
+    data = json.loads(raw, object_pairs_hook=unique_object, parse_constant=reject_constant)
+    runs = window_runs(data)
+    # Only fixed, validated numeric IDs reach the artifact-download shell loop.
+    (output / "artifact-requests.tsv").write_text(
+        "".join(f"{run['id']}\t{run['run_attempt']}\n" for run in runs), encoding="ascii"
+    )
+    return cast(dict[str, Any], data)
+
+
+def cohort_holds(cohort: dict[str, Any]) -> list[str]:
+    """Assess already evaluated controls; no timing samples or statistics are recomputed."""
+    holds: set[str] = set()
+    if cohort.get("expected_blocks") != PROTOCOL["blocks"] or cohort.get("missing_blocks") != []:
+        holds.add("missing_or_changed_six_block_family")
+    if (
+        cohort.get("status") != "collected"
+        or cohort.get("distinct_provider_runner_assignments_observed") is not True
+    ):
+        holds.add("failed_or_unverified_cohort")
+    comparisons = cohort.get("comparisons_by_runtime_stratum")
+    if type(comparisons) is not dict:
+        return sorted(holds | {"missing_comparison_family"})
+    groups = cast(dict[str, Any], comparisons)
+    expected = {f"{case}/{mode}" for case in CASES for mode in MODES}
+    observed: dict[str, int] = {}
+    for key, value in groups.items():
+        parts = key.split("/")
+        if len(parts) != 3 or "/".join(parts[:2]) not in expected or re.fullmatch(r"[0-9a-f]{64}", parts[2]) is None:
+            holds.add("unexpected_comparison_or_runtime")
+            continue
+        name = "/".join(parts[:2])
+        observed[name] = observed.get(name, 0) + 1
+        if type(value) is not dict:
+            holds.add("invalid_evaluator_receipt")
+            continue
+        item = cast(dict[str, Any], value)
+        summaries = item.get("block_summaries")
+        if (
+            type(item.get("schema_version")) is not int
+            or item["schema_version"] != 1
+            or type(item.get("usable_pairs")) is not int
+            or item.get("budget_basis_points") != PROTOCOL["budget_basis_points"]
+            or item.get("expected_pairs") != 6
+            or item.get("attempted_blocks") != 6
+            or item.get("observed_pairs") != 6
+            or type(summaries) is not list
+            or len(summaries) != 6
+        ):
+            holds.add("missing_or_incomparable_blocks")
+            continue
+        reasons = [
+            summary.get("rejection_reasons")
+            for summary in cast(list[dict[str, Any]], summaries)
+            if type(summary) is dict
+        ]
+        mode = parts[1]
+        if mode in {"wrong-output", "skipped-work"}:
+            if (
+                item.get("classification") != "inconclusive"
+                or item.get("usable_pairs") != 0
+                or reasons != [["stdout_oracle_mismatch"]] * 6
+            ):
+                holds.add("rejection_control_failed_or_noisy")
+        else:
+            required = "within_budget_signal" if mode == "normal" else "regression_signal"
+            if item.get("classification") != required or item.get("usable_pairs") != 6:
+                holds.add("noise_or_calibration_signal_hold")
+            if reasons != [[]] * 6:
+                holds.add("noisy_failed_or_instrumented_block")
+    if set(observed) != expected or any(count != 1 for count in observed.values()):
+        holds.add("split_or_missing_runtime_strata")
+    return sorted(holds)
+
+
+def assess_window(
+    inventory: Any, cohorts: dict[str, Any], now: datetime
+) -> dict[str, Any]:
+    """A retrospective assessment cannot manufacture elapsed time or omit failed days."""
+    if now.tzinfo is None or now.utcoffset() != timedelta(0):
+        raise ValueError("window_clock_must_be_utc")
+    runs = window_runs(inventory)
+    if any(utc_timestamp(run["created_at"]) > now for run in runs):
+        raise ValueError("future_provider_observation")
+    expected_days = [
+        (WINDOW_START + timedelta(days=index)).date().isoformat() for index in range(14)
+    ]
+    due_days = [day for day in expected_days if day < now.date().isoformat()]
+    observed_days: dict[str, list[int]] = {}
+    qualified_days: set[str] = set()
+    rows: list[dict[str, Any]] = []
+    anchor = cohorts.get(str(runs[0]["id"])) if runs else None
+    anchor_maintenance = anchor.get("maintenance") if type(anchor) is dict else None
+    anchor_closure = (
+        anchor_maintenance.get("closure") if type(anchor_maintenance) is dict else None
+    )
+    anchor_contexts = (
+        sorted(anchor["comparisons_by_runtime_stratum"])
+        if type(anchor) is dict and type(anchor.get("comparisons_by_runtime_stratum")) is dict
+        else None
+    )
+    source = runs[0]["head_sha"] if runs else None
+    for run in runs:
+        day = utc_timestamp(run["created_at"]).date().isoformat()
+        observed_days.setdefault(day, []).append(run["id"])
+        holds: set[str] = set()
+        if run.get("status") != "completed" or run.get("conclusion") != "success":
+            holds.add("provider_run_failed_missing_or_incomplete")
+        if run["run_attempt"] != 1:
+            holds.add("scheduled_rerun_not_an_original_observation")
+        if run["head_sha"] != source:
+            holds.add("source_revision_drift")
+        cohort = cohorts.get(str(run["id"]))
+        if type(cohort) is not dict:
+            holds.add("missing_or_expired_cohort_artifact")
+        else:
+            item = cast(dict[str, Any], cohort)
+            expected_identity = {
+                "repository": "edithatogo/limma-rust",
+                "run_id": str(run["id"]),
+                "run_attempt": str(run["run_attempt"]),
+                "source_revision": run["head_sha"],
+            }
+            if item.get("identity") != expected_identity:
+                holds.add("stale_or_wrong_cohort_identity")
+            maintenance = item.get("maintenance")
+            if type(maintenance) is not dict:
+                holds.add("missing_observation_binding")
+            else:
+                binding = cast(dict[str, Any], maintenance)
+                try:
+                    observed_at = utc_timestamp(binding.get("observed_at"))
+                    valid_time = utc_timestamp(run["created_at"]) <= observed_at <= now
+                except ValueError:
+                    valid_time = False
+                if (
+                    binding.get("window") != WINDOW_POLICY
+                    or binding.get("event") != "schedule"
+                    or not valid_time
+                ):
+                    holds.add("wrong_window_or_observation_time")
+                closure = binding.get("closure")
+                if (
+                    type(closure) is not dict
+                    or set(closure) != {"producer_pin", "protocol", "oracle", "source"}
+                    or any(
+                        type(value) is not str or re.fullmatch(r"[0-9a-f]{64}", value) is None
+                        for value in cast(dict[str, Any], closure).values()
+                    )
+                    or closure.get("protocol") != digest(canonical(PROTOCOL))
+                ):
+                    holds.add("missing_or_incompatible_runtime_closure")
+                elif anchor_closure is None or closure != anchor_closure:
+                    holds.add("producer_protocol_oracle_or_source_drift")
+            if (
+                type(item.get("comparisons_by_runtime_stratum")) is not dict
+                or sorted(item["comparisons_by_runtime_stratum"]) != anchor_contexts
+            ):
+                holds.add("runtime_stratum_drift")
+            holds.update(cohort_holds(item))
+        rows.append({
+            "run_id": str(run["id"]),
+            "run_attempt": run["run_attempt"],
+            "day": day,
+            "expected_blocks": PROTOCOL["blocks"],
+            "holds": sorted(holds),
+        })
+        if not holds:
+            qualified_days.add(day)
+    duplicates = {day: ids for day, ids in observed_days.items() if len(ids) > 1}
+    missing = [day for day in due_days if day not in observed_days]
+    global_holds: set[str] = set()
+    if now < WINDOW_END:
+        global_holds.add("fourteen_day_window_not_elapsed")
+    if missing:
+        global_holds.add("missing_scheduled_dates")
+    if duplicates:
+        global_holds.add("same_day_repeats_cannot_add_maturity")
+    if len(observed_days) > 14 or len(runs) > 14:
+        global_holds.add("scheduled_cohort_budget_exceeded")
+    if len(qualified_days) < 10:
+        global_holds.add("fewer_than_ten_distinct_qualified_days")
+    if any(row["holds"] for row in rows):
+        global_holds.add("unresolved_observation_holds")
+    if anchor_closure is None:
+        global_holds.add("initial_scheduled_source_closure_unavailable")
+    return {
+        "schema_version": 1,
+        "window": WINDOW_POLICY,
+        "assessed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "status": "held" if global_holds else "observation_window_complete",
+        "holds": sorted(global_holds),
+        "expected_dates": expected_days,
+        "missing_elapsed_dates": missing,
+        "pending_dates": [day for day in expected_days if day not in due_days],
+        "same_day_repeats": duplicates,
+        "provider_runs_retained": len(runs),
+        "distinct_observation_days": len(observed_days),
+        "qualified_distinct_days": sorted(qualified_days),
+        "observations": rows,
+        "source_anchor_run_id": str(runs[0]["id"]) if runs else None,
+        "source_anchor_revision": source,
+        "speedup_claim": False,
+        "acceptance_authorized": False,
+        "scientific_admission": False,
+        "durable_retention_verified": False,
+        "frontier_maturity_certified": False,
+        "rollback": (
+            "Stop this observation window; preserve all attempts; restore the last received "
+            "producer pin only through reviewed strict/native-hook receiving. "
+            "A changed source, runtime or protocol requires a new prospective window."
+        ),
+    }
+
+
+def window_operation(operation: str, output: Path, input_directory: Path | None) -> int:
+    now = datetime.now(UTC)
+    if operation == "window-inventory":
+        window_inventory(output)
+        return 0
+    if operation == "admit":
+        event = os.environ.get("GITHUB_EVENT_NAME", "")
+        inventory = (
+            window_inventory(output)
+            if event == "schedule" and WINDOW_START <= now < WINDOW_END
+            else {"total_count": 0, "workflow_runs": []}
+        )
+        decision = schedule_decision(event, hosted_identity(), inventory, now)
+        write(output / "admission.json", decision)
+        destination = os.environ.get("GITHUB_OUTPUT")
+        if not destination:
+            raise ValueError("github_output_required")
+        with Path(destination).open("a", encoding="utf-8") as stream:
+            for name in ("collect", "assess"):
+                stream.write(f"{name}={str(decision[name]).lower()}\n")
+        return 0
+    if input_directory is None:
+        raise ValueError("window_input_required")
+    inventory = load(input_directory / "provider-runs.json")
+    cohorts: dict[str, Any] = {}
+    for run in window_runs(inventory):
+        path = input_directory / f"run-{run['id']}" / "cohort.json"
+        if path.is_file():
+            try:
+                cohorts[str(run["id"])] = load(path)
+            except (OSError, ValueError):
+                cohorts[str(run["id"])] = None
+    report = assess_window(inventory, cohorts, now)
+    write(output / "window-assessment.json", report)
+    return 0 if report["status"] == "observation_window_complete" else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("download", "collect", "aggregate"))
-    parser.add_argument("--tools", type=Path, required=True)
+    parser.add_argument(
+        "operation",
+        choices=("download", "collect", "aggregate", "admit", "window-inventory", "assess-window"),
+    )
+    parser.add_argument("--tools", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--input", type=Path)
     parser.add_argument("--block", type=int)
     args = parser.parse_args()
     try:
+        if args.operation in {"admit", "window-inventory", "assess-window"}:
+            if args.output is None:
+                raise ValueError("output_required")
+            args.output.mkdir(parents=True, exist_ok=False)
+            return window_operation(args.operation, args.output, args.input)
+        if args.tools is None:
+            raise ValueError("tools_required")
         pin = validate_pin(load(ROOT / PIN_PATH))
         if args.operation == "download":
             download(pin, args.tools)
