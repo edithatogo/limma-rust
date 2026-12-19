@@ -170,7 +170,7 @@ Raw observations, full stdout artifacts, frozen plans, local verification
 reports, source/runtime closures, independent-reference logs and provider
 assignments are retained in immutable Actions artifacts named
 `limma-performance-block-N-RUN-ATTEMPT` and
-`limma-performance-cohort-RUN-ATTEMPT`. Fourteen-day Actions retention is
+`limma-performance-cohort-RUN-ATTEMPT`. Thirty-day Actions retention is
 temporary. Durable evidence must use Rare Venomics' existing trusted publisher
 with immutable receiving/read-back receipts; this consumer adds no publisher,
 credential or duplicate upload route.
@@ -265,7 +265,9 @@ control dispositions, not new inference or a claim of useful optimization.
 
 The resulting window-assessment.json records elapsed/pending/missing dates,
 same-day repetitions, per-observation reasons, immutable closure drift,
-qualified distinct days and the source anchor. Even a completed observation
+qualified distinct days and the source anchor. The hosted CLI also records
+its actual provider run, attempt, source revision and triggering event for
+independent preservation checks. Even a completed observation
 window keeps speedup, scientific admission, frontier certification,
 acceptance authority and durable retention false. Existing LM01, canonical
 runtime, full-width numerical and LM03 scientific holds remain independent.
@@ -309,17 +311,27 @@ installed-native-hook and receiving checks. Altered source, runtime or method
 requires a newly declared prospective window; the old evidence is never
 relabelled or discarded.
 
-The existing fourteen-day Actions retention remains temporary. Expired or
-unavailable original artifacts cause explicit holds. Durable retention is
-not established until the existing trusted publisher receives the exact
-source-bound artifacts and returns its immutable/read-back receipts. The
-assessment's own files also remain temporary until that receiving step occurs.
+All four small harness artifact classes request **thirty days of temporary
+Actions retention**. This leaves sixteen calendar days beyond the declared
+fourteen-day observation interval, avoiding expiry of the first cohort during
+the final assessment. The source-owned window policy records this requested
+retention. Previously produced artifacts keep their original provider expiry;
+this change does not retrospectively extend them.
+
+Delayed final assessment still requires every original cohort artifact.
+Losing the earliest one cannot select a later source anchor or count the
+remaining days as a completed window. Expired or unavailable artifacts retain
+explicit holds. Thirty days is temporary provider storage, not durable
+preservation. Durable retention remains unverified until the existing trusted
+publisher receives the exact source-bound artifacts and returns immutable
+read-back receipts, including the terminal assessment's own files.
 
 Meaningful tests cover elapsed-time boundaries, a full fourteen-day case,
 ten-days-only and same-day replay failures, missing dates/blocks/artifacts,
-failed/rerun provider records, source/runtime/producer/oracle drift, noisy and
-wrong controls, provider inventory bounds, finite scheduled admission and
-artifact loading failures. Actual hosted Ruff/Pyright/coverage, full Strict,
+failed/rerun provider records, delayed assessment with a lost first artifact,
+source/runtime/producer/oracle drift, noisy and wrong controls, provider
+inventory bounds, finite scheduled admission and artifact loading failures.
+Actual hosted Ruff/Pyright/coverage, full Strict,
 installed-native-hook replay, six-block collection and receiving-main remain
 required on the integrated candidate. These tests do not substitute invented
 timestamps for observed elapsed maturity.

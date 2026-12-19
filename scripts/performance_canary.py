@@ -64,6 +64,7 @@ WINDOW_POLICY: dict[str, Any] = {
     "calendar": "UTC",
     "minimum_distinct_observation_days": 10,
     "maximum_scheduled_cohorts": 14,
+    "temporary_artifact_retention_days": 30,
     "expected_blocks_per_cohort": [0, 1, 2, 3, 4, 5],
     "source_anchor": "earliest_provider_assigned_window_run_including_failures",
     "automatic_extension": False,
@@ -999,19 +1000,18 @@ def assess_window(inventory: Any, cohorts: dict[str, Any], now: datetime) -> dic
     observed_days: dict[str, list[int]] = {}
     qualified_days: set[str] = set()
     rows: list[dict[str, Any]] = []
-    anchor = cohorts.get(str(runs[0]["id"])) if runs else None
-    anchor_maintenance = (
-        cast(dict[str, Any], anchor).get("maintenance") if type(anchor) is dict else None
+    anchor_value = cohorts.get(str(runs[0]["id"])) if runs else None
+    anchor: dict[str, Any] | None = (
+        cast(dict[str, Any], anchor_value) if type(anchor_value) is dict else None
     )
+    anchor_maintenance = anchor.get("maintenance") if anchor is not None else None
     anchor_closure = (
         cast(dict[str, Any], anchor_maintenance).get("closure")
         if type(anchor_maintenance) is dict
         else None
     )
     anchor_comparisons = (
-        cast(dict[str, Any], anchor).get("comparisons_by_runtime_stratum")
-        if type(anchor) is dict
-        else None
+        anchor.get("comparisons_by_runtime_stratum") if anchor is not None else None
     )
     anchor_contexts = (
         sorted(cast(dict[str, Any], anchor_comparisons))
@@ -1168,6 +1168,8 @@ def window_operation(operation: str, output: Path, input_directory: Path | None)
             except (OSError, ValueError):
                 cohorts[str(run["id"])] = None
     report = assess_window(inventory, cohorts, now)
+    report["identity"] = hosted_identity()
+    report["event"] = os.environ.get("GITHUB_EVENT_NAME", "unknown")
     write(output / "window-assessment.json", report)
     return 0 if report["status"] == "observation_window_complete" else 1
 

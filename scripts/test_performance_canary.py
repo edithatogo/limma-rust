@@ -713,6 +713,22 @@ class WindowTests(unittest.TestCase):
             p.assess_window(inventory, cohorts, p.WINDOW_END)["holds"],
         )
 
+    def test_delayed_assessment_cannot_replace_expired_first_observation(self) -> None:
+        inventory, cohorts = window_fixture()
+        now = p.WINDOW_END + timedelta(hours=12)
+        ready = p.assess_window(inventory, cohorts, now)
+        self.assertEqual(ready["status"], "observation_window_complete")
+        self.assertEqual(len(ready["qualified_distinct_days"]), 14)
+        self.assertFalse(ready["durable_retention_verified"])
+        cohorts.pop("1000")
+        held = p.assess_window(inventory, cohorts, now)
+        self.assertEqual(held["status"], "held")
+        self.assertEqual(held["source_anchor_run_id"], "1000")
+        self.assertEqual(held["source_anchor_revision"], REVISION)
+        self.assertEqual(len(held["observations"]), 14)
+        self.assertIn("missing_or_expired_cohort_artifact", held["observations"][0]["holds"])
+        self.assertFalse(held["durable_retention_verified"])
+
     def test_failures_reruns_expiry_and_missing_blocks_are_retained(self) -> None:
         inventory, cohorts = window_fixture()
         inventory["workflow_runs"][1]["conclusion"] = "failure"
@@ -941,15 +957,23 @@ class WindowTests(unittest.TestCase):
                 p.write(folder / "cohort.json", cohort)
             output = root / "assessment"
             output.mkdir()
-            with patch.object(p, "datetime") as clock:
+            with (
+                patch.dict(os.environ, {**HOSTED, "GITHUB_EVENT_NAME": "schedule"}, clear=True),
+                patch.object(p, "datetime") as clock,
+            ):
                 clock.now.return_value = p.WINDOW_END
                 clock.strptime.side_effect = datetime.strptime
                 self.assertEqual(p.window_operation("assess-window", output, observed), 0)
-            self.assertTrue((output / "window-assessment.json").is_file())
+            assessed = p.load(output / "window-assessment.json")
+            self.assertEqual(assessed["identity"], IDENTITY)
+            self.assertEqual(assessed["event"], "schedule")
             (observed / "run-1001/cohort.json").write_bytes(b"bad")
             held = root / "held"
             held.mkdir()
-            with patch.object(p, "datetime") as clock:
+            with (
+                patch.dict(os.environ, {**HOSTED, "GITHUB_EVENT_NAME": "schedule"}, clear=True),
+                patch.object(p, "datetime") as clock,
+            ):
                 clock.now.return_value = p.WINDOW_END
                 clock.strptime.side_effect = datetime.strptime
                 self.assertEqual(p.window_operation("assess-window", held, observed), 1)

@@ -80,7 +80,7 @@ jobs:
           name: limma-performance-admission-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/performance-window-admission/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
 
   blocks:
     needs: admission
@@ -141,7 +141,7 @@ jobs:
           name: limma-performance-block-${{ matrix.block }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/performance/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
 
   aggregate:
     name: Verify the fixed runner cohort
@@ -193,7 +193,7 @@ jobs:
           name: limma-performance-cohort-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/performance-cohort/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
 
   assess:
     name: Assess the completed observation window
@@ -249,4 +249,4 @@ jobs:
             artifacts/performance-window-history/
             artifacts/performance-window-assessment/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
