@@ -24,7 +24,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen as stdlib_urlopen
 
 
-def urlopen(request: Request, timeout: float) -> HTTPResponse:
+def urlopen(request: Request | str, timeout: float) -> HTTPResponse:
     """Open a URL, retrying transient failures such as HTTP 503.
 
     Callers still verify downloaded bytes exactly as before; retrying
