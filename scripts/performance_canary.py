@@ -36,13 +36,12 @@ def urlopen(request: Request | str, timeout: float) -> HTTPResponse:
     while True:
         try:
             return stdlib_urlopen(request, timeout=timeout)
-        except HTTPError as error:
+        except URLError as error:
             attempt += 1
-            if error.code not in {429, 500, 502, 503, 504} or attempt >= 5:
-                raise
-        except URLError:
-            attempt += 1
-            if attempt >= 5:
+            if attempt >= 5 or (
+                isinstance(error, HTTPError)
+                and error.code not in {429, 500, 502, 503, 504}
+            ):
                 raise
         time.sleep(delay)
         delay *= 2
