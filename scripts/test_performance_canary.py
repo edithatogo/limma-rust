@@ -12,6 +12,7 @@ import unittest
 from collections.abc import Generator
 from contextlib import contextmanager, redirect_stderr
 from datetime import UTC, datetime, timedelta
+from email.message import Message
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -1084,24 +1085,24 @@ class UrlopenRetryTests(unittest.TestCase):
         request = p.Request("https://example.invalid/file")
         response = MagicMock()
         failures = [
-            p.HTTPError(request.full_url, 503, "unavailable", None, None),
+            p.HTTPError(request.full_url, 503, "unavailable", Message(), None),
             p.URLError("connection reset"),
         ]
         with (
-            patch.object(p, "_urlopen", side_effect=[*failures, response]) as opener,
+            patch.object(p, "stdlib_urlopen", side_effect=[*failures, response]) as opener,
             patch.object(p.time, "sleep") as sleep,
         ):
             self.assertIs(p.urlopen(request, timeout=30), response)
         self.assertEqual(opener.call_count, 3)
-        self.assertEqual(
-            [call.args[0] for call in sleep.call_args_list], [5.0, 10.0]
-        )
+        sleep.assert_any_call(5.0)
+        sleep.assert_any_call(10.0)
+        self.assertEqual(sleep.call_count, 2)
 
     def test_does_not_retry_other_http_errors(self) -> None:
         request = p.Request("https://example.invalid/file")
-        failure = p.HTTPError(request.full_url, 404, "missing", None, None)
+        failure = p.HTTPError(request.full_url, 404, "missing", Message(), None)
         with (
-            patch.object(p, "_urlopen", side_effect=failure) as opener,
+            patch.object(p, "stdlib_urlopen", side_effect=failure) as opener,
             patch.object(p.time, "sleep") as sleep,
             self.assertRaises(p.HTTPError),
         ):
@@ -1111,9 +1112,9 @@ class UrlopenRetryTests(unittest.TestCase):
 
     def test_gives_up_after_five_http_failures(self) -> None:
         request = p.Request("https://example.invalid/file")
-        failure = p.HTTPError(request.full_url, 503, "unavailable", None, None)
+        failure = p.HTTPError(request.full_url, 503, "unavailable", Message(), None)
         with (
-            patch.object(p, "_urlopen", side_effect=failure) as opener,
+            patch.object(p, "stdlib_urlopen", side_effect=failure) as opener,
             patch.object(p.time, "sleep"),
             self.assertRaises(p.HTTPError),
         ):
@@ -1123,7 +1124,7 @@ class UrlopenRetryTests(unittest.TestCase):
     def test_gives_up_after_five_url_failures(self) -> None:
         request = p.Request("https://example.invalid/file")
         with (
-            patch.object(p, "_urlopen", side_effect=p.URLError("down")) as opener,
+            patch.object(p, "stdlib_urlopen", side_effect=p.URLError("down")) as opener,
             patch.object(p.time, "sleep"),
             self.assertRaises(p.URLError),
         ):
