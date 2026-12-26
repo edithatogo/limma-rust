@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import performance_canary as p
 
@@ -1077,6 +1077,58 @@ class WindowTests(unittest.TestCase):
                 redirect_stderr(io.StringIO()),
             ):
                 self.assertEqual(p.main(), 1)
+
+
+class UrlopenRetryTests(unittest.TestCase):
+    def test_retries_transient_failures(self) -> None:
+        request = p.Request("https://example.invalid/file")
+        response = MagicMock()
+        failures = [
+            p.HTTPError(request.full_url, 503, "unavailable", None, None),
+            p.URLError("connection reset"),
+        ]
+        with (
+            patch.object(p, "_urlopen", side_effect=[*failures, response]) as opener,
+            patch.object(p.time, "sleep") as sleep,
+        ):
+            self.assertIs(p.urlopen(request, timeout=30), response)
+        self.assertEqual(opener.call_count, 3)
+        self.assertEqual(
+            [call.args[0] for call in sleep.call_args_list], [5.0, 10.0]
+        )
+
+    def test_does_not_retry_other_http_errors(self) -> None:
+        request = p.Request("https://example.invalid/file")
+        failure = p.HTTPError(request.full_url, 404, "missing", None, None)
+        with (
+            patch.object(p, "_urlopen", side_effect=failure) as opener,
+            patch.object(p.time, "sleep") as sleep,
+            self.assertRaises(p.HTTPError),
+        ):
+            p.urlopen(request, timeout=30)
+        self.assertEqual(opener.call_count, 1)
+        sleep.assert_not_called()
+
+    def test_gives_up_after_five_http_failures(self) -> None:
+        request = p.Request("https://example.invalid/file")
+        failure = p.HTTPError(request.full_url, 503, "unavailable", None, None)
+        with (
+            patch.object(p, "_urlopen", side_effect=failure) as opener,
+            patch.object(p.time, "sleep"),
+            self.assertRaises(p.HTTPError),
+        ):
+            p.urlopen(request, timeout=30)
+        self.assertEqual(opener.call_count, 5)
+
+    def test_gives_up_after_five_url_failures(self) -> None:
+        request = p.Request("https://example.invalid/file")
+        with (
+            patch.object(p, "_urlopen", side_effect=p.URLError("down")) as opener,
+            patch.object(p.time, "sleep"),
+            self.assertRaises(p.URLError),
+        ):
+            p.urlopen(request, timeout=30)
+        self.assertEqual(opener.call_count, 5)
 
 
 if __name__ == "__main__":
