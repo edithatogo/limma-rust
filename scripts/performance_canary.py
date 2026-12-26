@@ -39,8 +39,7 @@ def urlopen(request: Request | str, timeout: float) -> HTTPResponse:
         except URLError as error:
             attempt += 1
             if attempt >= 5 or (
-                isinstance(error, HTTPError)
-                and error.code not in {429, 500, 502, 503, 504}
+                isinstance(error, HTTPError) and error.code not in {429, 500, 502, 503, 504}
             ):
                 raise
         time.sleep(delay)
