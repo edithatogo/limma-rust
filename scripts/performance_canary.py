@@ -22,7 +22,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen as stdlib_urlopen
+from urllib.request import Request
+from urllib.request import urlopen as stdlib_urlopen
 
 
 def urlopen(request: Request | str, timeout: float) -> HTTPResponse:
