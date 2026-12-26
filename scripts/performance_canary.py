@@ -21,7 +21,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen as _urlopen
+from urllib.request import Request, urlopen as stdlib_urlopen
 
 
 def urlopen(request: Request, timeout: float) -> HTTPResponse:
@@ -35,7 +35,7 @@ def urlopen(request: Request, timeout: float) -> HTTPResponse:
     attempt = 0
     while True:
         try:
-            return _urlopen(request, timeout=timeout)
+            return stdlib_urlopen(request, timeout=timeout)
         except HTTPError as error:
             attempt += 1
             if error.code not in {429, 500, 502, 503, 504} or attempt >= 5:
