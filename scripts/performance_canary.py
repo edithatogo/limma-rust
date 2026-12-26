@@ -12,13 +12,38 @@ import platform
 import re
 import subprocess
 import sys
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
-from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen as _urlopen
+
+
+def urlopen(request: Request, timeout: float) -> Any:
+    """Open a URL, retrying transient failures such as HTTP 503.
+
+    Callers still verify downloaded bytes exactly as before; retrying
+    only avoids losing a whole cohort to a transient Backend.max_conn
+    response from the download host (run 51931393893).
+    """
+    delay = 5.0
+    for attempt in range(5):
+        try:
+            return _urlopen(request, timeout=timeout)
+        except HTTPError as error:
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 4:
+                raise
+        except URLError:
+            if attempt == 4:
+                raise
+        time.sleep(delay)
+        delay *= 2
+    raise AssertionError("unreachable")
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PIN_PATH = "conductor/performance-harness.json"
